@@ -20,14 +20,14 @@ public sealed partial class AddonItemViewModel(AddonSource source, AddonsViewMod
         + (Source.Curated ? "" : ", added by you");
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StateLabel), nameof(PrimaryLabel), nameof(HasPrimary), nameof(CanReinstall), nameof(CanRemove),
+    [NotifyPropertyChangedFor(nameof(StateLabel), nameof(PrimaryLabel), nameof(HasPrimary), nameof(CanReinstall), nameof(CanRemove), nameof(CanResetSettings),
         nameof(Versions), nameof(NeedsUpdate), nameof(HasUpdate), nameof(IsGood), nameof(IsAccent), nameof(IsInfo), nameof(IsBad),
         nameof(StateHint), nameof(HasEdits), nameof(EditsHint), nameof(CanUpdateAnyway), nameof(CanHold), nameof(ShowState), nameof(IsWorking),
         nameof(CanChooseLatestCommits), nameof(UsesLatestCommits), nameof(LatestCommitsLabel), nameof(LatestCommitsHint))]
     public partial AddonCheck? Check { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StateLabel), nameof(HasPrimary), nameof(CanReinstall), nameof(CanRemove), nameof(CanUpdateAnyway),
+    [NotifyPropertyChangedFor(nameof(StateLabel), nameof(HasPrimary), nameof(CanReinstall), nameof(CanRemove), nameof(CanResetSettings), nameof(CanUpdateAnyway),
         nameof(ShowState), nameof(IsWorking))]
     public partial bool IsBusy { get; set; }
 
@@ -62,8 +62,7 @@ public sealed partial class AddonItemViewModel(AddonSource source, AddonsViewMod
     public bool IsAccent => NeedsUpdate || State == AddonState.Unknown;
     public bool IsInfo => State == AddonState.Linked || HasUpdate && IsHeld;
     public bool IsBad => State is AddonState.RepoNotFound or AddonState.Failed;
-    public string HoldLabel => IsHeld ? "Allow Updates" : "Hold Updates";
-    public bool CanHold => State is AddonState.UpToDate or AddonState.UpdateAvailable or AddonState.Unknown || IsHeld;
+    public string HoldLabel => IsHeld ? "Allow Updates" : "Hold Updates";    public bool CanHold => State is AddonState.UpToDate or AddonState.UpdateAvailable or AddonState.Unknown || IsHeld;
     public bool CanUpdateAnyway => !IsBusy && HasUpdate && IsHeld;
 
     public string EditsHint => Check?.ChangedFiles is { Count: > 0 } files
@@ -87,7 +86,7 @@ public sealed partial class AddonItemViewModel(AddonSource source, AddonsViewMod
 
     public string StateHint => State switch
     {
-        AddonState.UpdateAvailable when IsHeld => "You're holding updates for this addon. Update Anyway is in the menu.",
+        AddonState.UpdateAvailable when IsHeld => "You're holding updates for this addon. Update Anyway is beside it.",
         AddonState.Unknown => "Installed some other way, so its version can't be compared. Reinstall it once to track updates.",
         AddonState.Linked => "Its folder is linked to a folder somewhere else, such as another game install, so the launcher "
             + "leaves it alone: no updates, no reinstalling or removing.",
@@ -105,6 +104,8 @@ public sealed partial class AddonItemViewModel(AddonSource source, AddonsViewMod
     public bool HasPrimary => !IsBusy && (State == AddonState.NotInstalled || NeedsUpdate);
     public bool CanReinstall => !IsBusy && State is AddonState.UpToDate or AddonState.Unknown;
     public bool CanRemove => !IsBusy && State is AddonState.UpToDate or AddonState.UpdateAvailable or AddonState.Unknown;
+    public bool CanResetSettings => !IsBusy && State is AddonState.UpToDate or AddonState.UpdateAvailable or AddonState.Unknown
+        or AddonState.Linked;
     public string HideLabel => !Source.Curated ? "Remove from List" : IsHidden ? "Show on the List" : "Hide from the List";
 
     [RelayCommand]
@@ -112,6 +113,9 @@ public sealed partial class AddonItemViewModel(AddonSource source, AddonsViewMod
 
     [RelayCommand]
     private Task RemoveAsync() => owner.RemoveAsync(this);
+
+    [RelayCommand]
+    private Task ResetSettingsAsync() => owner.ResetSettingsAsync(this);
 
     [RelayCommand]
     private void ToggleHidden() => owner.ToggleHidden(this);
@@ -471,6 +475,29 @@ public sealed partial class AddonsViewModel(MainViewModel main) : ObservableObje
                 main.RefreshBackups();
             }
             await RecheckAsync(item);
+        }
+    }
+
+    // Moves the addon's saved settings aside on every account and character, so it starts with its defaults.
+    public async Task ResetSettingsAsync(AddonItemViewModel item)
+    {
+        var folders = main.Data.Installed.GetValueOrDefault(item.Id)?.Folders ?? item.Source.Folders;
+        var settings = main.GameFolder is { } game ? SavedSettings.Of(game, folders) : [];
+        if (settings.Count == 0)
+        {
+            await main.Dialogs.AlertAsync("Nothing to Reset", $"{item.Name} has no saved settings yet.");
+        }
+        else if (await main.Dialogs.ConfirmAsync($"Reset {item.Name}'s Settings",
+            $"Move its saved settings ({settings.Count} file{(settings.Count == 1 ? "" : "s")}, on every account and character) "
+            + "to WTF\\_RemovedAddonSettings? It starts with its defaults the next time the game loads.\n\n"
+            + "Put a file back where it was to restore it.", "Reset Settings"))
+        {
+            await main.RunGameWriteAsync($"reset {item.Name}'s settings", () =>
+            {
+                SavedSettings.MoveAside(main.GameFolder!, settings, DateTime.Now);
+                return Task.CompletedTask;
+            });
+            main.RefreshBackups();
         }
     }
 

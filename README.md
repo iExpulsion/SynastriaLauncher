@@ -139,7 +139,10 @@ list itself is kept up to date too, so new addons show up without a launcher upd
   commit before it's released, choose **Use Latest Commits** in its **…** menu.
 - **Your changes are safe:** if you've edited an addon's files, the launcher asks before updating over them. To keep
   your own version for good, choose **Hold Updates** in its **…** menu.
-- **Hide** addons you'll never want from the list, and fold away any section you don't need.
+- **Hide** addons you'll never want from the list, and fold away any section you don't need. Hide and Remove sit
+  beside each installed addon when you point at it; the rest are in its **…** menu.
+- **Reset Settings** in an addon's **…** menu starts it over with its defaults: its saved settings, on every account
+  and character, are moved aside to `WTF\_RemovedAddonSettings`.
 - **Linked folders are left alone:** an addon folder that's linked to a folder somewhere else (for example, shared
   between two game installs) is listed under **Linked Folders** and never updated, replaced or removed.
 - **Removed addons' settings:** the game keeps an addon's saved settings in `WTF` after the addon is gone. When you
