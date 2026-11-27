@@ -85,7 +85,7 @@
                           <DockPanel Grid.Column="0" VerticalAlignment="Center">
                             <TextBlock DockPanel.Dock="Left" Classes="name" Text="{Binding Name}" ToolTip.Tip="{Binding Origin}" Margin="0,0,12,0" />
                             <TextBlock Classes="muted" FontSize="12.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                       Text="{Binding Description}" ToolTip.Tip="{Binding DescriptionTip}" />
+                                       TextWrapping="NoWrap" Text="{Binding Description}" ToolTip.Tip="{Binding DescriptionTip}" />
                           </DockPanel>
                           <TextBlock Grid.Column="1" Classes="small" VerticalAlignment="Center" Margin="12,0,0,0" Text="{Binding Versions}" />
                           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="12,0,8,0">
