@@ -338,30 +338,7 @@
       <Setter Property="Height" Value="18" />
       <Setter Property="Foreground" Value="{StaticResource Muted}" />
     </Style>
-    <!-- A row's quick actions show over the end of its description while the row is hovered or has focus, on the
-         row's hover color, so they take no room the rest of the time. -->
-    <Style Selector="Border.row Border.rowActions">
-      <Setter Property="Opacity" Value="0" />
-      <Setter Property="IsHitTestVisible" Value="False" />
-      <Setter Property="Margin" Value="12,0,0,0" />
-      <Setter Property="Padding" Value="28,0,0,0" />
-      <Setter Property="Background">
-        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
-          <GradientStop Offset="0" Color="#0017243A" />
-          <GradientStop Offset="0.3" Color="#17243A" />
-        </LinearGradientBrush>
-      </Setter>
-      <Setter Property="Transitions">
-        <Transitions>
-          <DoubleTransition Property="Opacity" Duration="0:0:0.12" />
-        </Transitions>
-      </Setter>
-    </Style>
-    <Style Selector="Border.row:pointerover Border.rowActions, Border.row:focus-within Border.rowActions">
-      <Setter Property="Opacity" Value="1" />
-      <Setter Property="IsHitTestVisible" Value="True" />
-    </Style>
-    <Style Selector="Border.rowActions Button:disabled">
+    <Style Selector="StackPanel.rowActions Button:disabled">
       <Setter Property="Opacity" Value="0.35" />
     </Style>
     <Style Selector="Button.icon.lit PathIcon">

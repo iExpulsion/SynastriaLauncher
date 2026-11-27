@@ -105,8 +105,8 @@
                               </StackPanel>
                             </Border>
                           </StackPanel>
-                          <Border Grid.Column="0" Classes="rowActions" HorizontalAlignment="Right">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                          <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                            <StackPanel Classes="rowActions" Orientation="Horizontal">
                               <Button Classes="icon" ToolTip.Tip="Update Anyway: install the update you're holding"
                                       Command="{Binding InstallCommand}" IsVisible="{Binding CanUpdateAnyway}">
                                 <PathIcon Data="{StaticResource IconDownload}" />
@@ -122,8 +122,6 @@
                                 <PathIcon Data="{StaticResource IconDelete}" />
                               </Button>
                             </StackPanel>
-                          </Border>
-                          <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                             <Button Classes="primary" MinWidth="88" HorizontalContentAlignment="Center" Content="{Binding PrimaryLabel}"
                                     Command="{Binding InstallCommand}" IsVisible="{Binding HasPrimary}" />
                             <Button Classes="icon" ToolTip.Tip="More">
