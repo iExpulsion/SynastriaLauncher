@@ -475,6 +475,40 @@ public sealed class AddonTests : IDisposable
         Assert.Equal(AddonState.UpdateAvailable, (await AddonChecker.CheckAsync(github, source, addOns, record)).State);
     }
 
+    // A dropped addon whose folders a listed one installs (an entry moved to a fork) isn't listed a second time.
+    [Fact]
+    public void DroppedAddonUnderAListedAddonsFoldersIsLeftOut()
+    {
+        var data = new LauncherData();
+        data.Installed["old/Meter"] = new InstallRecord(null, new string('a', 40), ["Meter", "MeterExtra"], DateTime.Now, Name: "Meter");
+        var fork = new AddonSource("fork/Meter", "Meter (Fork)", ["meter", "MeterExtra"], null, true);
+        Assert.Equal(["fork/Meter"], data.AddonSources([fork]).Select(s => s.Id));
+    }
+
+    // Installing the listed addon forgets the dropped record for its folders, and keeps records for other folders.
+    [Fact]
+    public void InstallForgetsTheReplacedDroppedRecord()
+    {
+        var data = new LauncherData();
+        data.Installed["old/Meter"] = new InstallRecord(null, new string('a', 40), ["Meter"], DateTime.Now, Name: "Meter");
+        data.Installed["gone/Other"] = new InstallRecord("v1", null, ["Other"], DateTime.Now, Name: "Other");
+        var fork = new AddonSource("fork/Meter", "Meter (Fork)", ["Meter"], null, true);
+        data.RecordInstall("fork/Meter", new InstallRecord("v2", null, ["Meter"], DateTime.Now), [fork]);
+        Assert.Equal(["fork/Meter", "gone/Other"], data.Installed.Keys.Order());
+    }
+
+    // Installing one listed addon never drops another listed addon's record, even when they share a folder.
+    [Fact]
+    public void InstallKeepsListedAddonsSharingAFolder()
+    {
+        var data = new LauncherData();
+        data.Installed["a/One"] = new InstallRecord("v1", null, ["One", "SharedLib"], DateTime.Now);
+        var one = new AddonSource("a/One", "One", ["One"], null, true);
+        var two = new AddonSource("b/Two", "Two", ["Two"], null, true);
+        data.RecordInstall("b/Two", new InstallRecord("v1", null, ["Two", "SharedLib"], DateTime.Now), [one, two]);
+        Assert.Equal(["a/One", "b/Two"], data.Installed.Keys.Order());
+    }
+
     // An installed packaged addon that left the list keeps its zip path, so it still updates from that file.
     [Fact]
     public void DroppedPackagedAddonKeepsItsZip()

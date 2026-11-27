@@ -56,16 +56,40 @@ public sealed class LauncherData
     public Dictionary<string, string> WdmTags { get; set; } = [];
 
     // The curated list, then the player's own additions, then addons the launcher installed that have since left the
-    // curated list: those stay tracked and updated, just no longer offered to anyone new.
+    // curated list: those stay tracked and updated, just no longer offered to anyone new. A dropped one whose folders
+    // a listed addon installs (an entry moved to a fork) is left out: the listed one takes those folders over.
     public IEnumerable<AddonSource> AddonSources(IReadOnlyList<AddonSource> curated)
     {
-        var user = UserAddons.Where(u => !curated.Any(c => SameRepo(c.Id, u.Id))).ToList();
-        var listed = curated.Concat(user).ToList();
-        var dropped = Installed.Where(p => p.Value.Folders is { Count: > 0 } && !listed.Any(s => SameRepo(s.Id, p.Key)))
+        var listed = Listed(curated);
+        var dropped = DroppedRecords(listed)
+            .Where(p => !listed.Any(s => SharesFolders(s.Folders, p.Value.Folders!)))
             .Select(p => new AddonSource(AddonSource.RepoOf(p.Key), p.Value.Name ?? p.Value.Folders![0], p.Value.Folders!,
                 null, true, "No longer on the launcher's list. It's still kept up to date.", Zip: p.Value.Zip));
         return listed.Concat(dropped);
     }
+
+    // Saves an install and forgets dropped addons' records for the same folders, which this install replaced.
+    public void RecordInstall(string id, InstallRecord record, IReadOnlyList<AddonSource> curated)
+    {
+        var replaced = DroppedRecords(Listed(curated))
+            .Where(p => !SameRepo(p.Key, id) && SharesFolders(record.Folders ?? [], p.Value.Folders!))
+            .Select(p => p.Key)
+            .ToList();
+        foreach (var old in replaced)
+        {
+            Installed.Remove(old);
+        }
+        Installed[id] = record;
+    }
+
+    private List<AddonSource> Listed(IReadOnlyList<AddonSource> curated) =>
+        curated.Concat(UserAddons.Where(u => !curated.Any(c => SameRepo(c.Id, u.Id)))).ToList();
+
+    private IEnumerable<KeyValuePair<string, InstallRecord>> DroppedRecords(List<AddonSource> listed) =>
+        Installed.Where(p => p.Value.Folders is { Count: > 0 } && !listed.Any(s => SameRepo(s.Id, p.Key)));
+
+    private static bool SharesFolders(IReadOnlyList<string> a, IReadOnlyList<string> b) =>
+        a.Any(f => b.Contains(f, StringComparer.OrdinalIgnoreCase));
 
     // Compares addon ids (AddonSource.Id: the repo, or repo:zip for a collection's addon), which the saved lists and
     // install records hold.

@@ -364,7 +364,7 @@ public sealed partial class AddonsViewModel(MainViewModel main) : ObservableObje
                     }
                 }
                 var record = await AddonInstaller.InstallAsync(main.GitHub, check, AddOnsPath!, main.Data.KeepAddonBackups);
-                main.Data.Installed[item.Id] = record with { Name = item.Name };
+                main.Data.RecordInstall(item.Id, record with { Name = item.Name }, _curated);
                 main.Data.Save();
             }
             catch (OperationCanceledException)

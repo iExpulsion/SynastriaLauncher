@@ -1,13 +1,13 @@
 {
-  "revision": 10,
-  "minLauncher": "1.0.10",
+  "revision": 11,
+  "minLauncher": "1.0.14",
   "addons": [
     {
-      "repo": "bkader/Skada-WoTLK",
-      "name": "Skada",
+      "repo": "NeticSoul/Skada-WotLK-Netic",
+      "name": "Skada (Netic)",
       "folders": ["Skada", "SkadaImprovement", "SkadaStorage"],
       "toc": "Skada/Skada.toc",
-      "description": "A damage and healing meter with per-spell breakdowns for every fight.",
+      "description": "A damage and healing meter with per-spell breakdowns for every fight, with fixes for long-standing bugs.",
       "wotlk": true
     },
     {
