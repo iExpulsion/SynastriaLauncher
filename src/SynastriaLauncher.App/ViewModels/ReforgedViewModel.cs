@@ -186,7 +186,7 @@ public sealed partial class ReforgedViewModel(MainViewModel main) : ObservableOb
         InstalledWarning = Requirement(ReforgedCatalog.MissingPatches(_installed, applied));
         var wdmAddon = main.GameFolder is { } folder && WdmService.IsInstalled(WdmCatalog.Get(WdmCatalog.Addon), folder, WdmCatalog.Locale(folder));
         MapsNote = chosen.Any(p => p.Id == "maps") && !wdmAddon
-            ? "Maps and Loading Screens includes WDM's cave maps, which need the WDM addon from WoW Dungeon Maps."
+            ? "Maps and Loading Screens also has WDM's cave maps, which show only with the WDM addon from WoW Dungeon Maps. Everything else works without it."
             : "";
     }
 
