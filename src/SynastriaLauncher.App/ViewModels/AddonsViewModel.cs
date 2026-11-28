@@ -62,7 +62,8 @@ public sealed partial class AddonItemViewModel(AddonSource source, AddonsViewMod
     public bool IsAccent => NeedsUpdate || State == AddonState.Unknown;
     public bool IsInfo => State == AddonState.Linked || HasUpdate && IsHeld;
     public bool IsBad => State is AddonState.RepoNotFound or AddonState.Failed;
-    public string HoldLabel => IsHeld ? "Allow Updates" : "Hold Updates";    public bool CanHold => State is AddonState.UpToDate or AddonState.UpdateAvailable or AddonState.Unknown || IsHeld;
+    public string HoldLabel => IsHeld ? "Allow Updates" : "Hold Updates";
+    public bool CanHold => State is AddonState.UpToDate or AddonState.UpdateAvailable or AddonState.Unknown || IsHeld;
     public bool CanUpdateAnyway => !IsBusy && HasUpdate && IsHeld;
 
     public string EditsHint => Check?.ChangedFiles is { Count: > 0 } files
