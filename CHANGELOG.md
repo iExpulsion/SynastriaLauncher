@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.15
+
+### Addons
+
+- **Modified:** The badge on an addon you've changed since the launcher installed it now reads Modified instead of
+  Your Changes.
+- **Fewer False Alarms:** Copying the same files back over an addon, such as restoring a backup, no longer marks it
+  Modified; only files whose contents really changed count. This works for addons installed or updated from this
+  version on.
+
 ## 1.0.14
 
 ### Addons
