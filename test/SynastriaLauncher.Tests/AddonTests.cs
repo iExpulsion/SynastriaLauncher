@@ -250,6 +250,24 @@ public sealed class AddonTests : IDisposable
         Assert.Empty(InstalledFiles.Changed(addOns, record with { Files = null }));
     }
 
+    // A file with a new write time but the same contents (a restored backup, the same release copied over) isn't
+    // reported; a same-size edit is, and records without hashes still go by write time.
+    [Fact]
+    public void IgnoresSameContentsWithNewWriteTime()
+    {
+        var addOns = Path.Combine(_root, "AddOns");
+        var folders = AddonInstaller.InstallFromArchive(MakeZip(("Foo/Foo.toc", ""), ("Foo/Core.lua", "abc"), ("Foo/Kit.lua", "xyz")), addOns, false);
+        var record = new InstallRecord("v1", "abc", folders, DateTime.Now, InstalledFiles.Stamp(addOns, folders));
+        var later = DateTime.UtcNow.AddHours(1);
+        File.WriteAllText(Path.Combine(addOns, "Foo", "Core.lua"), "abc");
+        File.SetLastWriteTimeUtc(Path.Combine(addOns, "Foo", "Core.lua"), later);
+        File.WriteAllText(Path.Combine(addOns, "Foo", "Kit.lua"), "xyZ");
+        File.SetLastWriteTimeUtc(Path.Combine(addOns, "Foo", "Kit.lua"), later);
+        Assert.Equal(["Kit.lua"], InstalledFiles.Changed(addOns, record).Select(Path.GetFileName));
+        var unhashed = record with { Files = record.Files!.ToDictionary(p => p.Key, p => p.Value with { Hash = null }) };
+        Assert.Equal(["Core.lua", "Kit.lua"], InstalledFiles.Changed(addOns, unhashed).Select(Path.GetFileName).Order());
+    }
+
     // Launcher data survives a save and load.
     [Fact]
     public void LauncherDataRoundTrips()

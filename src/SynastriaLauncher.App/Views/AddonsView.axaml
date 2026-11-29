@@ -90,7 +90,7 @@
                           <TextBlock Grid.Column="1" Classes="small" VerticalAlignment="Center" Margin="12,0,0,0" Text="{Binding Versions}" />
                           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="12,0,8,0">
                             <Border Classes="pill info" IsVisible="{Binding HasEdits}" ToolTip.Tip="{Binding EditsHint}">
-                              <TextBlock Text="Your Changes" />
+                              <TextBlock Text="Modified" />
                             </Border>
                             <Border Classes="pill info" IsVisible="{Binding UsesLatestCommits}"
                                     ToolTip.Tip="Updates to every new commit instead of waiting for releases. Use Releases is in the menu.">

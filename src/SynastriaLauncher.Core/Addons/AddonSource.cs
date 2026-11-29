@@ -24,30 +24,41 @@ public sealed record AddonSource(string Repo, string Name, IReadOnlyList<string>
     public string PageUrl => Zip is null ? $"https://github.com/{Repo}" : $"https://github.com/{Repo}/blob/HEAD/{Zip}";
 }
 
-// Files holds each installed file's size and write time (paths relative to AddOns), so later edits can be spotted.
-// Name and Zip keep the addon's name and packaged file for when it leaves the curated list.
+// Files holds each installed file's size, write time and hash (paths relative to AddOns), so later edits can be
+// spotted. Name and Zip keep the addon's name and packaged file for when it leaves the curated list.
 public sealed record InstallRecord(string? Tag, string? Sha, IReadOnlyList<string>? Folders, DateTime InstalledAt,
     Dictionary<string, FileStamp>? Files = null, string? Name = null, string? Zip = null);
 
-public sealed record FileStamp(long Size, DateTime WrittenUtc);
+// Hash is null in records written before it was added; those fall back to size and write time alone.
+public sealed record FileStamp(long Size, DateTime WrittenUtc, string? Hash = null);
 
 public static class InstalledFiles
 {
     public static Dictionary<string, FileStamp> Stamp(string addOnsPath, IEnumerable<string> folders) =>
-        folders.Select(f => Path.Combine(addOnsPath, f))
-            .Where(Directory.Exists)
-            .SelectMany(d => Directory.EnumerateFiles(d, "*", SearchOption.AllDirectories))
-            .ToDictionary(f => Path.GetRelativePath(addOnsPath, f), f => new FileStamp(new FileInfo(f).Length, File.GetLastWriteTimeUtc(f)));
+        FilesIn(addOnsPath, folders).ToDictionary(f => Path.GetRelativePath(addOnsPath, f),
+            f => new FileStamp(new FileInfo(f).Length, File.GetLastWriteTimeUtc(f), Mods.ModInstaller.Sha256Of(f)));
 
     // Files changed, added or removed since install. The game's own cache files (WTF) live elsewhere, so anything
-    // different inside the addon's folders was done by hand or by another tool.
+    // different inside the addon's folders was done by hand or by another tool. A new write time alone isn't a
+    // change: a backup restored or the same release copied over keeps the same contents.
     public static IReadOnlyList<string> Changed(string addOnsPath, InstallRecord? record)
     {
-        var now = record?.Files is { Count: > 0 } && record.Folders is { } folders ? Stamp(addOnsPath, folders) : null;
+        var now = record?.Files is { Count: > 0 } && record.Folders is { } folders
+            ? FilesIn(addOnsPath, folders).ToDictionary(f => Path.GetRelativePath(addOnsPath, f))
+            : null;
         return now is null ? []
-            : now.Where(p => !record!.Files!.TryGetValue(p.Key, out var then) || then != p.Value).Select(p => p.Key)
+            : now.Where(p => !(record!.Files!.TryGetValue(p.Key, out var then) && Unchanged(p.Value, then))).Select(p => p.Key)
                 .Concat(record!.Files!.Keys.Where(k => !now.ContainsKey(k)))
                 .ToList();
     }
+
+    static IEnumerable<string> FilesIn(string addOnsPath, IEnumerable<string> folders) =>
+        folders.Select(f => Path.Combine(addOnsPath, f))
+            .Where(Directory.Exists)
+            .SelectMany(d => Directory.EnumerateFiles(d, "*", SearchOption.AllDirectories));
+
+    static bool Unchanged(string file, FileStamp then) =>
+        new FileInfo(file).Length == then.Size
+        && (File.GetLastWriteTimeUtc(file) == then.WrittenUtc || then.Hash is not null && Mods.ModInstaller.Sha256Of(file) == then.Hash);
 }
 
