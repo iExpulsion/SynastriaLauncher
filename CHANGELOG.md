@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.16
+
+### Mods
+
+- **DXVK Versions:** DXVK's card has a new Version dropdown with older versions for some Radeon cards. Recommended is
+  still the one for everyone else. Your choice is kept, so the launcher won't offer a newer version as an update.
+- **Radeon RX 5000 and 6000 (v2.7.1):** DXVK's developers recommend version 2 for these cards on Windows, since
+  version 3 can run much slower there.
+- **Radeon RX 400, 500 and Vega (v2.6.2):** Newer DXVK versions need driver features that AMD's Windows drivers for
+  these cards may not have. Try this one if DXVK didn't work for you.
+
 ## 1.0.15
 
 ### Addons
