@@ -12,7 +12,49 @@ namespace SynastriaLauncher.App.ViewModels;
 
 public sealed partial class ModItemViewModel(ModDefinition mod, ModsViewModel owner) : ObservableObject
 {
-    public ModDefinition Mod { get; } = mod;
+    private readonly ModDefinition _listed = mod;
+
+    // At the version the player chose.
+    public ModDefinition Mod { get; private set; } = mod;
+
+    public IReadOnlyList<VersionOption> Versions { get; } =
+    [
+        new($"Recommended ({mod.Version})", "The newest version the launcher offers, for most graphics cards.", null),
+        .. (mod.Versions ?? []).Select(v => new VersionOption($"{v.Name} ({v.Version})", v.Description, v.Id)),
+    ];
+
+    public bool HasVersions => Versions.Count > 1;
+
+    private bool _settingVersion;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(VersionHint))]
+    public partial VersionOption? SelectedVersion { get; set; }
+
+    public string VersionHint => SelectedVersion?.Description ?? "";
+
+    // Posted for the same reason as a preset change.
+    partial void OnSelectedVersionChanged(VersionOption? oldValue, VersionOption? newValue)
+    {
+        if (!_settingVersion && newValue is not null && oldValue is not null)
+        {
+            Dispatcher.UIThread.Post(() => _ = owner.ChangeVersionAsync(this, newValue.Id));
+        }
+    }
+
+    public ModDefinition At(string? versionId) => _listed.At(versionId);
+
+    // Shows the saved choice without treating it as a new one.
+    public void ShowVersion(string? id)
+    {
+        _settingVersion = true;
+        Mod = At(id);
+        SelectedVersion = Versions.FirstOrDefault(v => v.Id == id) ?? Versions[0];
+        _settingVersion = false;
+        OnPropertyChanged(nameof(Credit));
+        OnPropertyChanged(nameof(PrimaryLabel));
+    }
+
     public string Name => Mod.Name;
     public string Summary => Mod.Summary;
     public string Details => Mod.Details ?? "";
@@ -182,6 +224,9 @@ public sealed partial class ModItemViewModel(ModDefinition mod, ModsViewModel ow
 
 public sealed record PresetOption(string Name, string Description, ModPreset? Preset);
 
+// A null Id is the listed version.
+public sealed record VersionOption(string Name, string Description, string? Id);
+
 public sealed partial class ModsViewModel(MainViewModel main) : ObservableObject
 {
     private static string PatchTitle(string id) =>
@@ -264,6 +309,7 @@ public sealed partial class ModsViewModel(MainViewModel main) : ObservableObject
         DllFolderNote = $"DLL mods install into {dlls}\\ in your game folder. Switching one off parks its files in {dlls}\\{ModInstaller.DisabledFolder}\\.";
         foreach (var item in Items)
         {
+            item.ShowVersion(main.Data.ModVersions.GetValueOrDefault(item.Mod.Id));
             var record = main.Data.Mods.GetValueOrDefault(item.Mod.Id);
             item.State = game is null ? ModState.NotInstalled : ModInstaller.Detect(item.Mod, game, dlls, record);
             item.IsUpdate = item.State == ModState.OtherVersion && record is not null && record.Version != item.Mod.Version;
@@ -361,6 +407,48 @@ public sealed partial class ModsViewModel(MainViewModel main) : ObservableObject
             item.IsBusy = false;
             Refresh();
         }
+    }
+
+    // An installed mod is replaced right away, and the choice is saved only once that worked; for one that isn't
+    // installed, Install uses the choice.
+    public async Task ChangeVersionAsync(ModItemViewModel item, string? versionId)
+    {
+        var game = main.GameFolder;
+        item.IsBusy = true;
+        try
+        {
+            if (game is null || item.State == ModState.NotInstalled)
+            {
+                SaveVersion(item.Mod.Id, versionId);
+            }
+            else
+            {
+                await main.RunGameWriteAsync($"change {item.Name}'s version", async () =>
+                {
+                    main.Data.Mods[item.Mod.Id] = await ModInstaller.SwitchVersionAsync(main.GitHub, item.At(versionId), game,
+                        DllFolderName(), item.State == ModState.Disabled);
+                    SaveVersion(item.Mod.Id, versionId);
+                });
+            }
+        }
+        finally
+        {
+            item.IsBusy = false;
+            Refresh();
+        }
+    }
+
+    private void SaveVersion(string modId, string? versionId)
+    {
+        if (versionId is null)
+        {
+            main.Data.ModVersions.Remove(modId);
+        }
+        else
+        {
+            main.Data.ModVersions[modId] = versionId;
+        }
+        main.Data.Save();
     }
 
     // The switch shows the result afterwards, whether or not the change went through.

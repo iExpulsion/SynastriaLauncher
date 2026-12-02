@@ -1,5 +1,5 @@
 {
-  "revision": 20,
+  "revision": 21,
   "minLauncher": "0.1.0",
   "mods": [
     {
@@ -10,6 +10,16 @@
       "author": "Raz0r1337 (fork of DXVK)",
       "homepage": "https://github.com/Raz0r1337/DXVK",
       "version": "v3.2",
+      "versions": [
+        {
+          "id": "amd-rdna", "name": "Radeon RX 5000 and 6000", "version": "v2.7.1",
+          "description": "For Radeon RX 5000 and 6000 cards on Windows. DXVK's developers recommend version 2 for them, since version 3 can run much slower there.",
+          "files": [
+            { "path": "{dlls}/d3d9.dll", "url": "https://github.com/Raz0r1337/DXVK/releases/download/v2.7.1/DXVK-WoW-x86.zip", "entry": "d3d9.dll",
+              "sha256": "e4391ed0d3ab70b10c29f847eb313958b4289bbe4aa1c3e2d24ef220185afc83" }
+          ]
+        }
+      ],
       "requires": [ "DllLoader" ],
       "files": [
         { "path": "{dlls}/d3d9.dll", "url": "https://github.com/Raz0r1337/DXVK/releases/download/v3.2/DXVK-WoW-x86.zip", "entry": "d3d9.dll",

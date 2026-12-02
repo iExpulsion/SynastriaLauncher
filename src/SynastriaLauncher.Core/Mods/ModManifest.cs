@@ -34,6 +34,15 @@ public sealed record ModPreset(
     public bool IsDownloaded => File is null && Url is not null;
 }
 
+// Another version of a mod the player can choose, for hardware the listed one doesn't suit. Its files replace the
+// mod's files at the same paths; everything else, settings presets included, is shared.
+public sealed record ModVersion(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("description")] string Description,
+    [property: JsonPropertyName("version")] string Version,
+    [property: JsonPropertyName("files")] IReadOnlyList<ModFile> Files);
+
 public sealed record ModDefinition(
     [property: JsonPropertyName("id")] string Id,
     [property: JsonPropertyName("name")] string Name,
@@ -48,8 +57,19 @@ public sealed record ModDefinition(
     [property: JsonPropertyName("onlyWith")] string? OnlyWith = null,
     [property: JsonPropertyName("builtFromSource")] bool BuiltFromSource = false,
     [property: JsonPropertyName("followsPart")] string? FollowsPart = null,
-    [property: JsonPropertyName("warning")] string? Warning = null)
+    [property: JsonPropertyName("warning")] string? Warning = null,
+    [property: JsonPropertyName("versions")] IReadOnlyList<ModVersion>? Versions = null)
 {
+    // The mod as the chosen version installs it; the listed version for null or a choice that has left the list.
+    public ModDefinition At(string? versionId) =>
+        Versions?.FirstOrDefault(v => v.Id == versionId) is { } chosen
+            ? this with
+            {
+                Version = chosen.Version,
+                Files = Files.Select(f => chosen.Files.FirstOrDefault(c => c.Path == f.Path) ?? f).ToList(),
+            }
+            : this;
+
     // A fix for a Project Reforged part: not listed on the Mods page, installed while that part is on and removed
     // when it's off. Older launchers ignore the field and list it as a normal mod.
     public bool FollowsReforged => FollowsPart is not null;
@@ -82,12 +102,19 @@ public sealed record ModManifest(
 {
     public const string RemoteUrl = LiveList.RepoFolder + "Mods/mods.json";
 
-    // Every file stays inside the game folder, downloads are https, and ids are unique.
+    // Every file stays inside the game folder, downloads are https, and ids are unique. Another version only replaces
+    // files the mod has, so switching or uninstalling never leaves one behind.
     public IReadOnlyList<string> Problems()
     {
         var problems = Mods.GroupBy(m => m.Id).Where(g => g.Count() > 1).Select(g => $"{g.Key} is listed twice").ToList();
         problems.AddRange(Mods.SelectMany(m => m.Files.Where(f => !SafePaths.IsRelative(f.Path)).Select(f => $"{m.Id}: {f.Path} leaves the game folder")));
-        var urls = Mods.SelectMany(m => m.Files.SelectMany(f => (f.Presets ?? []).Select(p => p.Url).Append(f.Url))
+        problems.AddRange(Mods.SelectMany(m => (m.Versions ?? []).GroupBy(v => v.Id).Where(g => g.Count() > 1)
+            .Select(g => $"{m.Id}: version {g.Key} is listed twice")));
+        problems.AddRange(Mods.SelectMany(m => (m.Versions ?? []).SelectMany(v => v.Files)
+            .Where(f => !m.Files.Any(own => own.Path == f.Path && !own.Config))
+            .Select(f => $"{m.Id}: another version adds {f.Path}")));
+        var urls = Mods.SelectMany(m => m.Files.Concat((m.Versions ?? []).SelectMany(v => v.Files))
+            .SelectMany(f => (f.Presets ?? []).Select(p => p.Url).Append(f.Url))
             .Where(u => u is not null).Select(u => (m.Id, Url: u!)));
         problems.AddRange(urls.Where(u => !u.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
             .Select(u => $"{u.Id}: {u.Url} isn't an https download"));

@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SynastriaLauncher.App;
 using SynastriaLauncher.App.ViewModels;
+using SynastriaLauncher.Core;
 
 var outDir = args.Length > 0 ? args[0] : Path.Combine(Path.GetTempPath(), "launcher-screens");
 Directory.CreateDirectory(outDir);
@@ -43,7 +44,7 @@ if (args.Length > 2 && args[1] == "--presets")
     foreach (var index in new[] { 2, 0, 3, 1 })
     {
         var combo = window.GetVisualDescendants().OfType<Avalonia.Controls.ComboBox>()
-            .First(c => c.DataContext is ModItemViewModel { Mod.Id: "dxvk" });
+            .First(c => c.Name != "VersionPicker" && c.DataContext is ModItemViewModel { Mod.Id: "dxvk" });
         combo.SelectedIndex = index;
         Pump(TimeSpan.FromSeconds(1));
         var conf = Path.Combine(game, "WTF", "dxvk.conf");
@@ -52,6 +53,77 @@ if (args.Length > 2 && args[1] == "--presets")
     }
     Directory.Delete(game, recursive: true);
     return;
+}
+
+// --versions <unpatched WowExt.exe>: installs DXVK into a throwaway game folder and switches its version through the
+// real dropdown, enabled and disabled, with the real downloads. launcher.json is put back afterwards.
+if (args.Length > 2 && args[1] == "--versions")
+{
+    var saved = File.Exists(LauncherData.DefaultPath) ? File.ReadAllBytes(LauncherData.DefaultPath) : null;
+    var game = Directory.CreateTempSubdirectory("launcher-versions-").FullName;
+    try
+    {
+        File.Copy(args[2], Path.Combine(game, "WowExt.exe"));
+        model.GameFolder = game;
+        model.Patches.Load();
+        Wait(model.Mods.LoadAsync());
+        model.Page = LauncherPage.Mods;
+        Pump(TimeSpan.FromSeconds(1));
+        var item = model.Mods.Items.First(i => i.Mod.Id == "dxvk");
+        Report("not installed");
+        Pick(1);
+        Report("picked before installing");
+        Wait(model.Mods.InstallAsync(item));
+        Report("installed");
+        ScrollTo(window.GetVisualDescendants().OfType<Avalonia.Controls.Border>().First(b => b.DataContext == item), 70);
+        Shot("mods-version");
+        Pick(0);
+        Report("picked Recommended");
+        Wait(model.Mods.ToggleAsync(item));
+        Pick(1);
+        Report("picked while disabled");
+        Shot("mods-version-disabled");
+
+        void Pick(int index)
+        {
+            window.GetVisualDescendants().OfType<Avalonia.Controls.ComboBox>()
+                .First(c => c.Name == "VersionPicker" && c.DataContext == item).SelectedIndex = index;
+            Pump(TimeSpan.FromSeconds(1));
+            while (item.IsBusy)
+            {
+                Pump(TimeSpan.FromMilliseconds(100));
+            }
+        }
+
+        void Report(string step)
+        {
+            var dll = new[] { "DLLs/d3d9.dll", "DLLs/_Disabled/d3d9.dll" }.Where(f => File.Exists(Path.Combine(game, f)))
+                .Select(f => $"{f} {new FileInfo(Path.Combine(game, f)).Length}");
+            Console.WriteLine($"{step}: {item.SelectedVersion?.Name}, {item.State}, {item.Credit}, update {item.IsUpdate}, [{string.Join(", ", dll)}]");
+        }
+    }
+    finally
+    {
+        Directory.Delete(game, recursive: true);
+        if (saved is null)
+        {
+            File.Delete(LauncherData.DefaultPath);
+        }
+        else
+        {
+            File.WriteAllBytes(LauncherData.DefaultPath, saved);
+        }
+    }
+    return;
+
+    void Wait(Task task)
+    {
+        while (!task.IsCompleted)
+        {
+            Pump(TimeSpan.FromMilliseconds(100));
+        }
+        task.GetAwaiter().GetResult();
+    }
 }
 
 // --needs <unpatched WowExt.exe>: a throwaway client with Reforged's Interface part and no patches, to show the

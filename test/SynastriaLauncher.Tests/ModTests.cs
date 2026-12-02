@@ -323,13 +323,91 @@ public sealed class ModTests : IDisposable
     // No mod in the built-in manifest installs a proxy loader such as version.dll or dinput8.dll.
     [Fact]
     public void ManifestHasNoProxyLoaders() =>
-        Assert.DoesNotContain(ModManifest.Embedded().Mods.SelectMany(m => m.Files), ModInstaller.IsProxy);
+        Assert.DoesNotContain(AllFiles(), ModInstaller.IsProxy);
 
     // Every downloaded file other than a settings file has a pinned hash, so a changed upstream file is refused.
     [Fact]
     public void DownloadedFilesArePinned() =>
-        Assert.All(ModManifest.Embedded().Mods.SelectMany(m => m.Files).Where(f => f.Url is not null && !f.Config),
-            f => Assert.Matches("^[0-9a-f]{64}$", f.Sha256 ?? ""));
+        Assert.All(AllFiles().Where(f => f.Url is not null && !f.Config), f => Assert.Matches("^[0-9a-f]{64}$", f.Sha256 ?? ""));
+
+    private static IEnumerable<ModFile> AllFiles() =>
+        ModManifest.Embedded().Mods.SelectMany(m => m.Files.Concat((m.Versions ?? []).SelectMany(v => v.Files)));
+
+    // DXVK's version for older Radeon cards swaps only the DLL and keeps the settings presets; an unknown choice
+    // gives the listed version.
+    [Fact]
+    public void DxvkOffersAnOlderVersion()
+    {
+        var mod = DxvkMod();
+        var older = mod.At("amd-rdna");
+        Assert.Equal("v2.7.1", older.Version);
+        Assert.Contains("/v2.7.1/", older.Files.Single(f => !f.Config).Url);
+        Assert.Same(ModPresets.PresetFile(mod), ModPresets.PresetFile(older));
+        Assert.Same(mod, mod.At(null));
+        Assert.Same(mod, mod.At("gone"));
+    }
+
+    // A published list is refused when another version adds a file, replaces settings, isn't https or is listed twice.
+    [Fact]
+    public void RefusesBadVersions()
+    {
+        static ModVersion Version(ModFile file) => new("old", "Old", "", "0", [file]);
+        var mod = TestMod("https://example.com/a.zip");
+        var good = Version(new ModFile("{dlls}/Test.dll", "https://example.com/b.zip"));
+        Assert.Empty(new ModManifest(99, [mod with { Versions = [good] }]).Problems());
+        Assert.NotEmpty(new ModManifest(99, [mod with { Versions = [good, good] }]).Problems());
+        Assert.NotEmpty(new ModManifest(99, [mod with { Versions = [Version(new ModFile("..\\evil.dll", Content: "x"))] }]).Problems());
+        Assert.NotEmpty(new ModManifest(99, [mod with { Versions = [Version(new ModFile("{dlls}/Test.ini", Content: "x"))] }]).Problems());
+        Assert.NotEmpty(new ModManifest(99, [mod with { Versions = [Version(new ModFile("{dlls}/Test.dll", "http://example.com/b.zip"))] }]).Problems());
+    }
+
+    private ModDefinition VersionedMod(string? oldSha = null) =>
+        TestMod(MakeZip(("Test.dll", "new"), ("Test.ini", "ini")), Sha("new")) with
+        {
+            Versions = [new ModVersion("old", "Old", "", "0", [new ModFile("{dlls}/Test.dll", MakeZip(("Test.dll", "old")), "Test.dll", oldSha ?? Sha("old"))])],
+        };
+
+    // Switching versions replaces the DLL, and only the chosen version then reads as installed, so the listed one
+    // isn't offered as an update.
+    [Fact]
+    public async Task SwitchesVersions()
+    {
+        var mod = VersionedMod();
+        await ModInstaller.InstallAsync(_github, mod, Game, "DLLs", TestContext.Current.CancellationToken);
+        var record = await ModInstaller.SwitchVersionAsync(_github, mod.At("old"), Game, "DLLs", disabled: false, TestContext.Current.CancellationToken);
+        Assert.Equal("old", File.ReadAllText(Path.Combine(Game, "DLLs", "Test.dll")));
+        Assert.Equal("0", record.Version);
+        Assert.Equal(ModState.Installed, ModInstaller.Detect(mod.At("old"), Game, "DLLs", record));
+        Assert.Equal(ModState.OtherVersion, ModInstaller.Detect(mod, Game, "DLLs", record));
+    }
+
+    // A disabled mod stays disabled through a switch, with the player's settings kept, and through a failed one, with
+    // its old DLL kept too.
+    [Theory]
+    [InlineData(false, "old")]
+    [InlineData(true, "new")]
+    public async Task SwitchingKeepsADisabledModParked(bool fails, string dll)
+    {
+        var mod = VersionedMod(fails ? Sha("something else") : null);
+        await ModInstaller.InstallAsync(_github, mod, Game, "DLLs", TestContext.Current.CancellationToken);
+        File.WriteAllText(Path.Combine(Game, "DLLs", "Test.ini"), "mine");
+        ModInstaller.SetEnabled(mod, Game, "DLLs", enabled: false);
+        var error = await Record.ExceptionAsync(() =>
+            ModInstaller.SwitchVersionAsync(_github, mod.At("old"), Game, "DLLs", disabled: true, TestContext.Current.CancellationToken));
+        Assert.Equal(fails, error is InvalidDataException);
+        Assert.Equal(ModState.Disabled, ModInstaller.Detect(mod.At("old"), Game, "DLLs", null));
+        Assert.Equal(dll, File.ReadAllText(Path.Combine(Game, "DLLs", "_Disabled", "Test.dll")));
+        Assert.Equal("mine", File.ReadAllText(Path.Combine(Game, "DLLs", "_Disabled", "Test.ini")));
+    }
+
+    // The chosen versions survive saving and loading the launcher's data.
+    [Fact]
+    public void RemembersChosenVersions()
+    {
+        var path = Path.Combine(_root, "launcher.json");
+        new LauncherData { ModVersions = { ["dxvk"] = "amd-rdna" } }.Save(path);
+        Assert.Equal("amd-rdna", LauncherData.Load(path).ModVersions["dxvk"]);
+    }
 
     // A manifest entry that would install a proxy loader is refused before anything is written.
     [Fact]

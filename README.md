@@ -166,7 +166,8 @@ Optional extras that run inside the game:
   - **Login and Character Select:** a cleaner login screen and a character list you can reorder by dragging.
   - **Short Self Combat Text:** big numbers around your own character shortened, like Short Combat Numbers.
 - **Community mods**, downloaded from their authors' own releases:
-  - **DXVK:** runs the game's graphics through Vulkan, usually smoother on modern graphics cards.
+  - **DXVK:** runs the game's graphics through Vulkan, usually smoother on modern graphics cards. On a
+    Radeon RX 5000 or 6000 card, choose that entry under Version for an older DXVK that suits it better.
   - **Lexara:** sharper, cleaner text.
   - **Luxvelum:** better-looking fog and water.
   - **wow-optimize:** smoother game performance.

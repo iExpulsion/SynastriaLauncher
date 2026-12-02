@@ -33,6 +33,9 @@ public sealed class LauncherData
     // The WowExt package version installed in the game folder, once the launcher has installed or recognized one.
     public int? WowExtVersion { get; set; }
 
+    // Mods the player runs at another version than the listed one: mod id to ModVersion id.
+    public Dictionary<string, string> ModVersions { get; set; } = [];
+
     // Game accounts for auto login, and what the Launch button logs in as: an account (null: none) and one of its
     // characters (null: character select).
     public List<Accounts.SavedAccount> Accounts { get; set; } = [];

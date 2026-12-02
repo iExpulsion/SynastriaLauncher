@@ -91,6 +91,28 @@ public static class ModInstaller
             : ModState.OtherVersion;
     }
 
+    // Replaces an installed mod with another of its versions. A disabled mod is brought back for the install, so its
+    // own settings file is kept, and parked again even when the install fails.
+    public static async Task<ModRecord> SwitchVersionAsync(GitHubKeyless github, ModDefinition mod, string gameFolder,
+        string dllFolder, bool disabled, CancellationToken cancel = default)
+    {
+        try
+        {
+            if (disabled)
+            {
+                SetEnabled(mod, gameFolder, dllFolder, enabled: true);
+            }
+            return await InstallAsync(github, mod, gameFolder, dllFolder, cancel);
+        }
+        finally
+        {
+            if (disabled)
+            {
+                SetEnabled(mod, gameFolder, dllFolder, enabled: false);
+            }
+        }
+    }
+
     // Downloads each source once, checks pinned hashes before writing anything, then writes the files. Returns the
     // record to save, with every written file's hash.
     public static async Task<ModRecord> InstallAsync(GitHubKeyless github, ModDefinition mod, string gameFolder,

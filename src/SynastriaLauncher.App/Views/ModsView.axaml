@@ -44,6 +44,18 @@
             </StackPanel>
           </Grid>
 
+          <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" IsVisible="{Binding HasVersions}">
+            <TextBlock DockPanel.Dock="Left" Classes="muted" Text="Version" VerticalAlignment="Center" Margin="0,0,12,0" />
+            <ComboBox Name="VersionPicker" ItemsSource="{Binding Versions}" SelectedItem="{Binding SelectedVersion}" IsEnabled="{Binding !IsBusy}"
+                      CornerRadius="7" HorizontalAlignment="Stretch" ToolTip.Tip="{Binding VersionHint}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:VersionOption">
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Description}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </DockPanel>
+
           <!-- Details and requirements, pinned above the actions so they line up across a row -->
           <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" Spacing="4">
             <TextBlock Classes="small" TextWrapping="Wrap" Text="{Binding Credit}" />

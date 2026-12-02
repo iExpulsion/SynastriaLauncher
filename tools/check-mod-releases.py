@@ -86,6 +86,24 @@ def check_mod(mod):
     return result
 
 
+def check_versions(mod):
+    """Returns the problems with a mod's other versions, which stay on their release: a download gone or changed."""
+    problems = []
+    for version in mod.get("versions", []):
+        for file in version["files"]:
+            name = file["path"].rsplit("/", 1)[-1]
+            try:
+                data = fetch(file["url"])
+                content = entry_bytes(data, file["entry"]) if file.get("entry") else data
+                if content is None:
+                    problems.append(f"{version['version']} no longer has {name}")
+                elif hashlib.sha256(content).hexdigest() != file["sha256"]:
+                    problems.append(f"{version['version']} changed {name} under the same tag")
+            except (urllib.error.URLError, zipfile.BadZipFile) as error:
+                problems.append(f"couldn't check {version['version']}'s {name}: {error}")
+    return problems
+
+
 def apply(text, change):
     mod = change["mod"]
     start, end = mod_block(text, mod["id"])
@@ -125,6 +143,7 @@ def main():
             changes.append(change)
         if problem:
             problems.append(f"- **{mod['name']}**: {problem}")
+        problems += [f"- **{mod['name']}**: {p}" for p in check_versions(mod)]
     report = []
     if changes:
         for change in changes:
