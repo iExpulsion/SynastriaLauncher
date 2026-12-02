@@ -77,6 +77,9 @@ if (args.Length > 2 && args[1] == "--versions")
         Report("installed");
         ScrollTo(window.GetVisualDescendants().OfType<Avalonia.Controls.Border>().First(b => b.DataContext == item), 70);
         Shot("mods-version");
+        Pick(2);
+        Report("picked the oldest");
+        Shot("mods-version-oldest");
         Pick(0);
         Report("picked Recommended");
         Wait(model.Mods.ToggleAsync(item));

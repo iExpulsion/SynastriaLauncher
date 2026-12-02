@@ -333,15 +333,17 @@ public sealed class ModTests : IDisposable
     private static IEnumerable<ModFile> AllFiles() =>
         ModManifest.Embedded().Mods.SelectMany(m => m.Files.Concat((m.Versions ?? []).SelectMany(v => v.Files)));
 
-    // DXVK's version for older Radeon cards swaps only the DLL and keeps the settings presets; an unknown choice
+    // DXVK's versions for older Radeon cards swap only the DLL and keep the settings presets; an unknown choice
     // gives the listed version.
-    [Fact]
-    public void DxvkOffersAnOlderVersion()
+    [Theory]
+    [InlineData("amd-rdna", "v2.7.1")]
+    [InlineData("amd-polaris-vega", "v2.6.2")]
+    public void DxvkOffersOlderVersions(string id, string version)
     {
         var mod = DxvkMod();
-        var older = mod.At("amd-rdna");
-        Assert.Equal("v2.7.1", older.Version);
-        Assert.Contains("/v2.7.1/", older.Files.Single(f => !f.Config).Url);
+        var older = mod.At(id);
+        Assert.Equal(version, older.Version);
+        Assert.Contains($"/{version}/", older.Files.Single(f => !f.Config).Url);
         Assert.Same(ModPresets.PresetFile(mod), ModPresets.PresetFile(older));
         Assert.Same(mod, mod.At(null));
         Assert.Same(mod, mod.At("gone"));
