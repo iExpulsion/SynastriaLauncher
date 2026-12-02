@@ -270,6 +270,13 @@ public partial class MainWindow : Window, IDialogs
                     + "linked on the same account, so later changes show up on both; another account gets a copy of the profile, "
                     + "so later changes need another copy. Everything replaced is backed up first.",
             },
+            new TextBlock
+            {
+                Classes = { "small" }, TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+                Text = "The server remembers which extra action bars each character shows, so turn those on in game under Interface, "
+                    + "Action Bars. A chat window you've never moved has no position to copy: drag it into place on the character "
+                    + "you're copying from, then log out and close the game before copying.",
+            },
             problem,
         ]);
         await dialog.ShowDialog(this);
