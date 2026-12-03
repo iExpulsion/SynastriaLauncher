@@ -1,5 +1,5 @@
 {
-  "revision": 21,
+  "revision": 22,
   "minLauncher": "0.1.0",
   "mods": [
     {
@@ -67,20 +67,20 @@
       "author": "Stormhand (fork of CoAVolFog)",
       "homepage": "https://github.com/Stormhand-dev/Luxvelum",
       "warning": "Heavy on performance: its fog and water effects can cut frame rates noticeably, more so alongside Project Reforged. Switch it off if the game runs slowly.",
-      "version": "v1.1.1",
+      "version": "v1.2.1",
       "requires": [ "DllLoader" ],
       "files": [
-        { "path": "{dlls}/Luxvelum.dll", "url": "https://github.com/Stormhand-dev/Luxvelum/releases/download/v1.1.1/Luxvelum-Win32.zip", "entry": "Luxvelum.dll",
-          "sha256": "332c58b1d0594085e20f861de0389d2a06ad2730b5f047a86381e9fc658c4e84" },
-        { "path": "{dlls}/fogdata.bin", "url": "https://github.com/Stormhand-dev/Luxvelum/releases/download/v1.1.1/Luxvelum-Win32.zip", "entry": "fogdata.bin",
-          "sha256": "0cb7ce2cd2b673475032fce1c2d20288ad7fd00a4dfc0b9f4c49a54245d67785" },
-        { "path": "{dlls}/fogdata-without-darker-nights.bin", "url": "https://github.com/Stormhand-dev/Luxvelum/releases/download/v1.1.1/Luxvelum-Win32.zip", "entry": "fogdata-without-darker-nights.bin",
-          "sha256": "b441891ecdccc4645c76aa10e1156cd842b683698e5cee63d64acd7f1df2acab" },
-        { "path": "{dlls}/waterdata.bin", "url": "https://github.com/Stormhand-dev/Luxvelum/releases/download/v1.1.1/Luxvelum-Win32.zip", "entry": "waterdata.bin",
+        { "path": "{dlls}/Luxvelum.dll", "url": "https://github.com/Stormhand-dev/Luxvelum/releases/download/v1.2.1/Luxvelum-Win32.zip", "entry": "Luxvelum.dll",
+          "sha256": "5550b1907945aebea823b959e90b780bd0b2d0e6615d736048015db4038ca1b2" },
+        { "path": "{dlls}/fogdata.bin", "url": "https://github.com/Stormhand-dev/Luxvelum/releases/download/v1.2.1/Luxvelum-Win32.zip", "entry": "fogdata.bin",
+          "sha256": "d928093c005597e76c6d9f3119ed0b31c56a96f86c4ae2825910e8ad3fa71a15" },
+        { "path": "{dlls}/fogdata-without-darker-nights.bin", "url": "https://github.com/Stormhand-dev/Luxvelum/releases/download/v1.2.1/Luxvelum-Win32.zip", "entry": "fogdata-without-darker-nights.bin",
+          "sha256": "89a22608aaabf7bff2db60352b07923d409ac213c08fcc9ac4e80164f204eb83" },
+        { "path": "{dlls}/waterdata.bin", "url": "https://github.com/Stormhand-dev/Luxvelum/releases/download/v1.2.1/Luxvelum-Win32.zip", "entry": "waterdata.bin",
           "sha256": "6e09ad128d0d73c94231e76b4491a8bbac1a27fad9c1aaa54c846f04ad72d99c" },
-        { "path": "{dlls}/zones.ini", "url": "https://github.com/Stormhand-dev/Luxvelum/releases/download/v1.1.1/Luxvelum-Win32.zip", "entry": "zones.ini",
-          "sha256": "6387f3cf96a7b6c88c03464ce36cc2fd2d1fe1feb7265133be0039a6b4f293da" },
-        { "path": "{dlls}/WTF/Luxvelum.ini", "config": true, "url": "https://github.com/Stormhand-dev/Luxvelum/releases/download/v1.1.1/Luxvelum.ini" }
+        { "path": "{dlls}/zones.ini", "url": "https://github.com/Stormhand-dev/Luxvelum/releases/download/v1.2.1/Luxvelum-Win32.zip", "entry": "zones.ini",
+          "sha256": "84fd45e7915be68c4e9b1919091f94bc190974b6560da953a2881aaf95b4b7b0" },
+        { "path": "{dlls}/WTF/Luxvelum.ini", "config": true, "url": "https://github.com/Stormhand-dev/Luxvelum/releases/download/v1.2.1/Luxvelum.ini" }
       ]
     },
     {
