@@ -9,4 +9,5 @@ void GroundTests();
 void CursorTests();
 void InteractTests();
 void CameraTests();
+void PlayerPositionTests();
 void AutoLoginTests();

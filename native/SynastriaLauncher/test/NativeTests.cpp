@@ -19,6 +19,7 @@
 #include "../src/NameplateSort.h"
 #include "../src/NameplateStack.h"
 #include "../src/NameplateUnits.h"
+#include "../src/PlayerPosition.h"
 #include "../src/Patch.h"
 #include "../src/ShortNumbers.h"
 #include "../src/CursorOptimizations.h"
@@ -258,6 +259,7 @@ namespace
         uint8_t* addNameplate = originalAt("NameplateUnits/AddNameplateCall", 7);
         uint8_t* initializeEvents = originalAt("NameplateUnits/InitializeEvents", 10);
         uint8_t* runOnUpdates = originalAt("NameplateUnits/RunOnUpdates", 6);
+        uint8_t* registerUnits = originalAt("PlayerPosition/RegisterUnitFunctions", 0);
 
         PatchConfig config;
         for (const Patch& patch : Patches())
@@ -324,6 +326,7 @@ namespace
             { "NameplateUnits/AddNameplateCall", 7, reinterpret_cast<const void*>(&NameplateAddNameplate) },
             { "NameplateUnits/InitializeEvents", 10, reinterpret_cast<const void*>(&NameplateInitializeEvents) },
             { "NameplateUnits/RunOnUpdates", 6, reinterpret_cast<const void*>(&NameplateFlushThenRunOnUpdates) },
+            { "PlayerPosition/RegisterUnitFunctions", 0, reinterpret_cast<const void*>(&PlayerPositionRegisterFunctions) },
         };
         for (const Expected& site : expected)
         {
@@ -369,6 +372,8 @@ namespace
             "Nameplate Units hands on to the client's event table setup");
         Check(runOnUpdates != nullptr && clientAddress(runOnUpdates) == 0x495320 && g_runOnUpdates == runOnUpdates,
             "Nameplate Units hands on to the frames' OnUpdate run");
+        Check(registerUnits != nullptr && clientAddress(registerUnits) == Client::RegisterUnitFunctions && g_registerUnitFunctions == registerUnits,
+            "Exact Position hands on to the client's unit function registration");
         uint8_t* distance = at["NameplateDistance/SquaredDistance"];
         float squared = 0;
         if (distance != nullptr)
@@ -430,6 +435,7 @@ int main(int argc, char** argv)
     CursorTests();
     InteractTests();
     CameraTests();
+    PlayerPositionTests();
     AutoLoginTests();
     if (argc > 1)
     {

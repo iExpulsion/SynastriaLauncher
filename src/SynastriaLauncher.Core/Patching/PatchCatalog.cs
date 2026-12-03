@@ -55,6 +55,7 @@ public static class PatchIds
     public const string InteractKey = "InteractKey";
     public const string CameraZoom = "CameraZoom";
     public const string CameraFov = "CameraFov";
+    public const string PlayerPosition = "PlayerPosition";
 }
 
 // Patches are planned and applied in this order.
@@ -332,6 +333,12 @@ public static class PatchCatalog
             "Adds [@cursor], [@playerlocation] and [@targetlocation] (or the short [@cur], [@ploc] and [@tloc]) to /cast "
                 + "macros for spells you place on the ground, like Flamestrike, Flare or Death and Decay: no targeting circle, "
                 + "and the game's usual range and placement rules apply. Only works with patches loaded in memory.",
+            true, [], [], MemoryOnly: true),
+        new(PatchIds.PlayerPosition, "Exact Position for Addons", PatchGroup.QualityOfLife,
+            "Navigation addons know which floor you're on",
+            "The game only tells addons where you are on a flat map, so in a dungeon with rooms above each other they have to "
+                + "guess your floor. This adds a function, GetPlayerWorldPosition, that gives your exact position with its "
+                + "height. InstanceGPS uses it. Only works with patches loaded in memory.",
             true, [], [], MemoryOnly: true),
     ];
 

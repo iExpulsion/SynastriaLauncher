@@ -19,6 +19,7 @@ namespace Client
 
     // Game state.
     constexpr uintptr_t IsInWorld = 0xBD0792;              // byte, nonzero once the world is loaded
+    constexpr uintptr_t CurrentMapId = 0xBD088C;           // int, the map the player is on (what IsInInstance looks up)
     constexpr uintptr_t TargetGuid = 0xBD07B0;             // uint64, the player's current target
     constexpr uintptr_t GetTimeMs = 0x86AE20;              // uint32 OsGetAsyncTimeMs()
 
@@ -175,6 +176,8 @@ namespace Client
 
     // FrameScript: Lua functions, frames as Lua objects, and events.
     constexpr uintptr_t LuaState = 0xD3F78C;               // lua_State*
+    constexpr uintptr_t RegisterFunction = 0x817F90;       // void (const char* name, lua_CFunction): a global Lua function
+    constexpr uintptr_t RegisterUnitFunctions = 0x60A170;  // void (): UnitName and the rest, called on every UI load
     constexpr uintptr_t LuaCreateTable = 0x84E6E0;         // void lua_createtable(L, narr, nrec)
     constexpr uintptr_t LuaPushString = 0x84E350;          // void lua_pushstring(L, const char*)
     constexpr uintptr_t LuaPushCClosure = 0x84E400;        // void lua_pushcclosure(L, lua_CFunction, n)

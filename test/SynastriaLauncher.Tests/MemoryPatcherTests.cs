@@ -286,6 +286,28 @@ public sealed class MemoryPatcherTests
         Assert.Equal(0xE9, image[sites[2].From]);
     }
 
+    // Exact Position for Addons, which exists only in memory, changes just the call that registers the client's unit
+    // functions, with or without the DLL Loader's patch section.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PlayerPositionChangesOnlyItsCall(bool withSection)
+    {
+        var original = TestExe.OriginalBytes();
+        var host = TestExe.PatcherHost();
+        var baseExe = withSection ? ExePatcher.Apply(original, Base, new PatchSettings(DllFolder: "DLLs")).Bytes : original;
+        var config = new PatcherConfig([PatchIds.PlayerPosition], 60, 100, DamageColors.Default);
+
+        var (image, run) = RunHost(host, baseExe, config);
+
+        Assert.Equal(PatcherOutcome.Applied, run.Patches[PatchIds.PlayerPosition].Outcome);
+        var mapped = TestExe.MapImage(baseExe);
+        var call = Bytes.FindAll(mapped, Bytes.FromHex("E8 1C 80 0F 00 E8 37 9F 06 00")).Single();
+        var changed = Enumerable.Range(0, mapped.Length).Where(i => mapped[i] != image[i]).ToList();
+        Assert.NotEmpty(changed);
+        Assert.All(changed, i => Assert.True(i > call && i <= call + 4, $"byte {i:X} changed"));
+    }
+
     // Camera Zoom and Field of View, which exist only in memory, change just the camera's 50-yard cap, its
     // distance factor's multiply, the angle the world camera is created with, and the call that registers the camera
     // settings, with or without the DLL Loader's patch section.

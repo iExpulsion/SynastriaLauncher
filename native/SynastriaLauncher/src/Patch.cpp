@@ -154,6 +154,7 @@ const std::vector<Patch>& Patches()
         ShortNumbersPatch(),
         DamageColorsPatch(),
         GroundTargetsPatch(),
+        PlayerPositionPatch(),
     };
     return all;
 }

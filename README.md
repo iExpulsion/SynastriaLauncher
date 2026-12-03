@@ -77,6 +77,7 @@ Improvements to the game client, each with its own switch:
 | Interact Key | One key loots, gathers, opens and talks to whatever's nearest in front of you (see below). |
 | Cursor Optimizations | Keeps the frame rate up when you move the mouse. |
 | Ground Target Macros | Macros can drop ground spells at your cursor, on yourself or on your target (see below). |
+| Exact Position for Addons | Navigation addons know which floor you're on (see below). |
 | Graphics Limits | Higher limits on the video settings sliders: view distance, ground clutter and more. |
 | Camera Zoom | Set how far the camera can zoom out, up to 100 yards. |
 | Field of View | A wider (or narrower) camera view. Try angles in game with `/console cameraFov 110`. |
@@ -124,6 +125,11 @@ nameplate's unit gets a name addons can use (`nameplate1`, `nameplate2` and so o
 `NAME_PLATE_UNIT_ADDED` and `NAME_PLATE_UNIT_REMOVED` events. Addons that look for it, such as DragonUI, then show
 health, auras, cast bars and quest icons on every nameplate instead of only your target, mouseover and focus. Don't
 run it together with AwesomeWotLK. It's Experimental as well.
+
+**Exact Position for Addons** adds a function addons can call, `GetPlayerWorldPosition()`. It returns your `x, y, z`
+in the world and the map ID, or nothing on a loading screen. The game on its own only tells addons where you are on a
+flat map, so where rooms lie above each other they have to guess your floor. InstanceGPS uses it when it's there. This
+one is Experimental too.
 
 ### Addons
 

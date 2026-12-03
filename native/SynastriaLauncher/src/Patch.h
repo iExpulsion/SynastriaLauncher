@@ -72,3 +72,4 @@ Patch CursorOptimizationsPatch();
 Patch InteractKeyPatch();
 Patch CameraZoomPatch();
 Patch CameraFovPatch();
+Patch PlayerPositionPatch();
