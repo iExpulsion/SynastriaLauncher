@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.17
+
+### Mods
+
+- **Lexara and Luxvelum:** The launcher now offers their author's latest release right away. Installing Luxvelum no
+  longer fails when its author replaces an old release with a new one.
+
+### Settings
+
+- **Copy Character Settings:** The window now says what it can't copy: which extra action bars are on, and the
+  position of a chat window you've never moved.
+
 ## 1.0.16
 
 ### Mods
