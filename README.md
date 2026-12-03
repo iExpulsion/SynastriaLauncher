@@ -173,6 +173,9 @@ Optional extras that run inside the game:
   - **Luxvelum:** better-looking fog and water.
   - **wow-optimize:** smoother game performance.
 
+  Lexara and Luxvelum updates show up as soon as their author releases them. The others update once a new version has
+  been added to the launcher's list.
+
 ![Mods: the two Made for Synastria cards installed, with Uninstall buttons, and DXVK and Lexara under Community Mods](docs/images/mods.png)
 
 Each mod can be switched off without uninstalling it, and some have presets to choose from. If a mod needs a patch

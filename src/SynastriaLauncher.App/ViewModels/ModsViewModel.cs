@@ -12,7 +12,7 @@ namespace SynastriaLauncher.App.ViewModels;
 
 public sealed partial class ModItemViewModel(ModDefinition mod, ModsViewModel owner) : ObservableObject
 {
-    private readonly ModDefinition _listed = mod;
+    private ModDefinition _listed = mod;
 
     // At the version the player chose.
     public ModDefinition Mod { get; private set; } = mod;
@@ -43,6 +43,13 @@ public sealed partial class ModItemViewModel(ModDefinition mod, ModsViewModel ow
     }
 
     public ModDefinition At(string? versionId) => _listed.At(versionId);
+
+    // A mod that follows its author's releases, at the release found just now.
+    public void ShowRelease(ModDefinition latest)
+    {
+        _listed = latest;
+        ShowVersion(null);
+    }
 
     // Shows the saved choice without treating it as a new one.
     public void ShowVersion(string? id)
@@ -256,7 +263,7 @@ public sealed partial class ModsViewModel(MainViewModel main) : ObservableObject
 
     public void BusyChanged() => OnPropertyChanged(nameof(CanCheck));
 
-    // Mod versions are pinned in mods.json, so a newer published list is how mod updates arrive.
+    // Mod updates arrive with a newer published list, or from the author's latest release for mods that follow it.
     [RelayCommand]
     public async Task LoadAsync()
     {
@@ -264,10 +271,12 @@ public sealed partial class ModsViewModel(MainViewModel main) : ObservableObject
         IsLoadingList = Items.Count == 0;
         var manifest = await ModManifest.LoadAsync(main.GitHub, Path.Combine(LauncherData.DefaultFolder, "mods.json"),
             SelfUpdate.CurrentVersion);
+        var mods = await Task.WhenAll(manifest.Mods.Select(m =>
+            ModReleases.LatestAsync(main.GitHub, m, main.Data.Mods.GetValueOrDefault(m.Id))));
         Items.Clear();
         SynastriaItems.Clear();
         CommunityItems.Clear();
-        foreach (var mod in manifest.Mods)
+        foreach (var mod in mods)
         {
             Items.Add(new ModItemViewModel(mod, this));
         }
@@ -397,6 +406,11 @@ public sealed partial class ModsViewModel(MainViewModel main) : ObservableObject
         {
             await main.RunGameWriteAsync($"install {item.Name}", async () =>
             {
+                // Checked again here: an author may have replaced the release since the list loaded.
+                if (item.Mod.FollowLatest)
+                {
+                    item.ShowRelease(await ModReleases.LatestAsync(main.GitHub, item.Mod, null));
+                }
                 var record = await ModInstaller.InstallAsync(main.GitHub, item.Mod, game, DllFolderName());
                 main.Data.Mods[item.Mod.Id] = record;
                 main.Data.Save();

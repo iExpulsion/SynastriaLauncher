@@ -58,7 +58,8 @@ public sealed record ModDefinition(
     [property: JsonPropertyName("builtFromSource")] bool BuiltFromSource = false,
     [property: JsonPropertyName("followsPart")] string? FollowsPart = null,
     [property: JsonPropertyName("warning")] string? Warning = null,
-    [property: JsonPropertyName("versions")] IReadOnlyList<ModVersion>? Versions = null)
+    [property: JsonPropertyName("versions")] IReadOnlyList<ModVersion>? Versions = null,
+    [property: JsonPropertyName("followLatest")] bool FollowLatest = false)
 {
     // The mod as the chosen version installs it; the listed version for null or a choice that has left the list.
     public ModDefinition At(string? versionId) =>
@@ -103,7 +104,8 @@ public sealed record ModManifest(
     public const string RemoteUrl = LiveList.RepoFolder + "Mods/mods.json";
 
     // Every file stays inside the game folder, downloads are https, and ids are unique. Another version only replaces
-    // files the mod has, so switching or uninstalling never leaves one behind.
+    // files the mod has, so switching or uninstalling never leaves one behind. A mod that follows its author's latest
+    // release downloads everything from one release and has no other versions or presets.
     public IReadOnlyList<string> Problems()
     {
         var problems = Mods.GroupBy(m => m.Id).Where(g => g.Count() > 1).Select(g => $"{g.Key} is listed twice").ToList();
@@ -113,6 +115,9 @@ public sealed record ModManifest(
         problems.AddRange(Mods.SelectMany(m => (m.Versions ?? []).SelectMany(v => v.Files)
             .Where(f => !m.Files.Any(own => own.Path == f.Path && !own.Config))
             .Select(f => $"{m.Id}: another version adds {f.Path}")));
+        problems.AddRange(Mods.Where(m => m.FollowLatest
+                && (ModReleases.Repo(m) is null || m.Versions is { Count: > 0 } || m.Files.Any(f => f.Presets is { Count: > 0 })))
+            .Select(m => $"{m.Id}: can't follow its author's latest release"));
         var urls = Mods.SelectMany(m => m.Files.Concat((m.Versions ?? []).SelectMany(v => v.Files))
             .SelectMany(f => (f.Presets ?? []).Select(p => p.Url).Append(f.Url))
             .Where(u => u is not null).Select(u => (m.Id, Url: u!)));

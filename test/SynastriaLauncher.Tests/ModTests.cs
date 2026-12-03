@@ -1,7 +1,8 @@
 // Covers mods without the network: the built-in manifest, installing from file:// zips with hash checks, config
-// files, detection and removal, and launcher version tags.
+// files, detection and removal, following an author's latest release, and launcher version tags.
 
 using System.IO.Compression;
+using System.Net;
 using SynastriaLauncher.Core;
 using SynastriaLauncher.Core.GitHub;
 using SynastriaLauncher.Core.Mods;
@@ -409,6 +410,116 @@ public sealed class ModTests : IDisposable
         var path = Path.Combine(_root, "launcher.json");
         new LauncherData { ModVersions = { ["dxvk"] = "amd-rdna" } }.Save(path);
         Assert.Equal("amd-rdna", LauncherData.Load(path).ModVersions["dxvk"]);
+    }
+
+    private const string FollowedRepo = "someone/Mod";
+
+    // A repo with one release, like an author who deletes the old one with each new one. A null tag is GitHub failing.
+    private sealed class FakeReleases(string? tag, string dll, bool hasDownload = true) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var url = request.RequestUri!.AbsoluteUri;
+            var response = new HttpResponseMessage(tag is null ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.NotFound);
+            if (tag is not null && url == $"https://github.com/{FollowedRepo}/releases/latest")
+            {
+                response = new HttpResponseMessage(HttpStatusCode.Found);
+                response.Headers.Location = new Uri($"https://github.com/{FollowedRepo}/releases/tag/{tag}");
+            }
+            else if (hasDownload && url == $"https://github.com/{FollowedRepo}/releases/download/{tag}/Test.dll")
+            {
+                response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(dll) };
+            }
+            return Task.FromResult(response);
+        }
+    }
+
+    private static ModDefinition FollowedMod(string version = "v1") => new("test", "Test", "", null, null, null, version, [],
+        [new ModFile("{dlls}/Test.dll", $"https://github.com/{FollowedRepo}/releases/download/{version}/Test.dll", Sha256: Sha("one"))],
+        FollowLatest: true);
+
+    // Lexara and Luxvelum follow their author's latest release; DXVK and the rest stay on the listed one.
+    [Fact]
+    public void OnlyLexaraAndLuxvelumFollowTheirAuthor() =>
+        Assert.Equal(["lexara", "luxvelum"], ModManifest.Embedded().Mods.Where(m => m.FollowLatest).Select(m => m.Id).Order());
+
+    // A newer release than the pinned one is offered as an update, installs without a pinned hash, and then reads as
+    // installed.
+    [Fact]
+    public async Task FollowsTheLatestRelease()
+    {
+        using var github = new GitHubKeyless(new FakeReleases("v2", "two"));
+        var old = new ModRecord("v1", new Dictionary<string, string> { ["{dlls}/Test.dll"] = Sha("one") }, DateTime.Now);
+        Directory.CreateDirectory(Path.Combine(Game, "DLLs"));
+        File.WriteAllText(Path.Combine(Game, "DLLs", "Test.dll"), "one");
+        var latest = await ModReleases.LatestAsync(github, FollowedMod(), old, TestContext.Current.CancellationToken);
+        Assert.Equal("v2", latest.Version);
+        Assert.Equal(ModState.OtherVersion, ModInstaller.Detect(latest, Game, "DLLs", old));
+        var record = await ModInstaller.InstallAsync(github, latest, Game, "DLLs", TestContext.Current.CancellationToken);
+        Assert.Equal("v2", record.Version);
+        Assert.Equal("two", File.ReadAllText(Path.Combine(Game, "DLLs", "Test.dll")));
+        Assert.Equal(ModState.Installed, ModInstaller.Detect(latest, Game, "DLLs", record));
+    }
+
+    // A mod that doesn't follow its author stays on the listed release.
+    [Fact]
+    public async Task OtherModsStayPinned()
+    {
+        using var github = new GitHubKeyless(new FakeReleases("v2", "two"));
+        var pinned = FollowedMod() with { FollowLatest = false };
+        Assert.Same(pinned, await ModReleases.LatestAsync(github, pinned, null, TestContext.Current.CancellationToken));
+    }
+
+    // Files replaced under the pinned tag still install for a mod that follows its author, and read as installed.
+    [Fact]
+    public async Task FollowedModTakesReplacedFiles()
+    {
+        using var github = new GitHubKeyless(new FakeReleases("v1", "one again"));
+        var mod = await ModReleases.LatestAsync(github, FollowedMod(), null, TestContext.Current.CancellationToken);
+        var record = await ModInstaller.InstallAsync(github, mod, Game, "DLLs", TestContext.Current.CancellationToken);
+        Assert.Equal(ModState.Installed, ModInstaller.Detect(mod, Game, "DLLs", record));
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            ModInstaller.InstallAsync(github, mod with { FollowLatest = false }, Game, "DLLs", TestContext.Current.CancellationToken));
+    }
+
+    // When GitHub can't be reached, an installed release newer than the pinned one isn't offered the older one, and a
+    // mod that isn't installed stays on the listed release.
+    [Fact]
+    public async Task NeverOffersAnOlderReleaseOffline()
+    {
+        using var github = new GitHubKeyless(new FakeReleases(null, ""));
+        Directory.CreateDirectory(Path.Combine(Game, "DLLs"));
+        File.WriteAllText(Path.Combine(Game, "DLLs", "Test.dll"), "two");
+        var record = new ModRecord("v2", new Dictionary<string, string> { ["{dlls}/Test.dll"] = Sha("two") }, DateTime.Now);
+        var mod = await ModReleases.LatestAsync(github, FollowedMod(), record, TestContext.Current.CancellationToken);
+        Assert.Equal("v2", mod.Version);
+        Assert.Equal(ModState.Installed, ModInstaller.Detect(mod, Game, "DLLs", record));
+        Assert.Equal("v1", (await ModReleases.LatestAsync(github, FollowedMod(), null, TestContext.Current.CancellationToken)).Version);
+    }
+
+    // A release without the expected download leaves the installed files alone.
+    [Fact]
+    public async Task ReleaseMissingItsDownloadChangesNothing()
+    {
+        using var github = new GitHubKeyless(new FakeReleases("v2", "two", hasDownload: false));
+        Directory.CreateDirectory(Path.Combine(Game, "DLLs"));
+        File.WriteAllText(Path.Combine(Game, "DLLs", "Test.dll"), "one");
+        var latest = await ModReleases.LatestAsync(github, FollowedMod(), null, TestContext.Current.CancellationToken);
+        await Assert.ThrowsAsync<HttpRequestException>(() =>
+            ModInstaller.InstallAsync(github, latest, Game, "DLLs", TestContext.Current.CancellationToken));
+        Assert.Equal("one", File.ReadAllText(Path.Combine(Game, "DLLs", "Test.dll")));
+    }
+
+    // A published list is refused when a mod that follows its author has a version that isn't its release's tag,
+    // downloads from elsewhere, or other versions to choose from.
+    [Fact]
+    public void RefusesModsThatCannotFollow()
+    {
+        var mod = FollowedMod();
+        Assert.Empty(new ModManifest(99, [mod]).Problems());
+        Assert.NotEmpty(new ModManifest(99, [mod with { Version = "1" }]).Problems());
+        Assert.NotEmpty(new ModManifest(99, [mod with { Files = [.. mod.Files, new ModFile("x.dll", "https://example.com/x.dll")] }]).Problems());
+        Assert.NotEmpty(new ModManifest(99, [mod with { Versions = [new ModVersion("old", "Old", "", "0", mod.Files)] }]).Problems());
     }
 
     // A manifest entry that would install a proxy loader is refused before anything is written.

@@ -114,7 +114,8 @@ public static class ModInstaller
     }
 
     // Downloads each source once, checks pinned hashes before writing anything, then writes the files. Returns the
-    // record to save, with every written file's hash.
+    // record to save, with every written file's hash. A mod that follows its author's releases takes replaced files
+    // too, since an author can upload new ones under the same tag.
     public static async Task<ModRecord> InstallAsync(GitHubKeyless github, ModDefinition mod, string gameFolder,
         string dllFolder, CancellationToken cancel = default)
     {
@@ -144,7 +145,7 @@ public static class ModInstaller
                         ? $"{Path.GetFileName(file.Path)} isn't included in this build of the launcher"
                         : $"{file.Entry ?? file.Path} wasn't found in the download");
                 }
-                else if (file.Sha256 is not null && hash != file.Sha256)
+                else if (file.Sha256 is not null && hash != file.Sha256 && !mod.FollowLatest)
                 {
                     throw new InvalidDataException($"{mod.Name}'s author changed {Path.GetFileName(file.Path)} since the launcher last checked it, so nothing was installed. Try again later: Check for Updates loads the launcher's updated mod list once it's out");
                 }

@@ -1,5 +1,5 @@
 {
-  "revision": 22,
+  "revision": 23,
   "minLauncher": "0.1.0",
   "mods": [
     {
@@ -51,6 +51,7 @@
       "author": "Stormhand",
       "homepage": "https://github.com/Stormhand-dev/Lexara---HD-Font-Renderer-for-WoW-3.3.5",
       "version": "1.0.3",
+      "followLatest": true,
       "requires": [ "DllLoader" ],
       "files": [
         { "path": "{dlls}/lexara.dll", "url": "https://github.com/Stormhand-dev/Lexara---HD-Font-Renderer-for-WoW-3.3.5/releases/download/1.0.3/lexara.dll",
@@ -68,6 +69,7 @@
       "homepage": "https://github.com/Stormhand-dev/Luxvelum",
       "warning": "Heavy on performance: its fog and water effects can cut frame rates noticeably, more so alongside Project Reforged. Switch it off if the game runs slowly.",
       "version": "v1.2.1",
+      "followLatest": true,
       "requires": [ "DllLoader" ],
       "files": [
         { "path": "{dlls}/Luxvelum.dll", "url": "https://github.com/Stormhand-dev/Luxvelum/releases/download/v1.2.1/Luxvelum-Win32.zip", "entry": "Luxvelum.dll",
