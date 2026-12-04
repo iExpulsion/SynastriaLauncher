@@ -128,7 +128,7 @@ run it together with AwesomeWotLK. It's Experimental as well.
 
 **Exact Position for Addons** adds a function addons can call, `GetPlayerWorldPosition()`. It returns your `x, y, z`
 in the world and the map ID, or nothing on a loading screen. The game on its own only tells addons where you are on a
-flat map, so where rooms lie above each other they have to guess your floor. InstanceGPS uses it when it's there. This
+flat map, so where rooms lie above each other they have to guess your floor. It only helps with addons that use it. This
 one is Experimental too.
 
 ### Addons

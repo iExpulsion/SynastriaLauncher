@@ -338,7 +338,7 @@ public static class PatchCatalog
             "Navigation addons know which floor you're on",
             "The game only tells addons where you are on a flat map, so in a dungeon with rooms above each other they have to "
                 + "guess your floor. This adds a function, GetPlayerWorldPosition, that gives your exact position with its "
-                + "height. InstanceGPS uses it. Only works with patches loaded in memory.",
+                + "height, for addons that use it. Only works with patches loaded in memory.",
             true, [], [], MemoryOnly: true),
     ];
 

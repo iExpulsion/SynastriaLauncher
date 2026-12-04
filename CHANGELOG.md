@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.18
+
+### Patches
+
+- **Exact Position for Addons:** A new Experimental patch in the Quality of Life group that tells navigation addons
+  exactly where you are, including how high up. Addons that use it know which floor you're on where rooms lie above
+  each other, instead of guessing from a flat map. It's off until you turn it on.
+
 ## 1.0.17
 
 ### Mods
