@@ -1,5 +1,7 @@
 """Compares each pinned GitHub release download in mods.json with its author's latest release.
 
+Mods with followLatest are skipped: the launcher fetches their latest release itself.
+
 Downloads the files (never runs them), and where a release moved to a new tag or replaced its files under the same
 tag, writes the new URLs, versions and hashes into mods.json with a higher revision. Writes a Markdown report to the
 path given as the first argument, and changed/problems flags to GITHUB_OUTPUT when run in Actions.
@@ -50,7 +52,7 @@ def check_mod(mod):
     """Returns (change or None, problem or None) for one mod."""
     linked = [(f, RELEASE_URL.match(f["url"])) for f in mod["files"] if f.get("url")]
     linked = [(f, m) for f, m in linked if m]
-    pinned = [(f, m) for f, m in linked if f.get("sha256")]
+    pinned = [(f, m) for f, m in linked if f.get("sha256") and not mod.get("followLatest")]
     sources = {(m.group(1), m.group(2)) for _, m in linked}
     result = (None, None)
     if pinned and len(sources) > 1:
