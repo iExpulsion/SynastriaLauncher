@@ -117,8 +117,13 @@ def apply(text, change):
         block = block.replace(old_hash, new_hash)
     if mod.get("version") == old:
         block = block.replace(f'"version": "{old}"', f'"version": "{new}"')
-    change["leftover"] = old != new and old in block
+    change["leftover"] = old != new and mentions(block, old)
     return text[:start] + block + text[end:]
+
+
+def mentions(text, version):
+    """True when the version appears as a whole tag: v3.2 inside v3.2.1 or v3.23 doesn't count."""
+    return re.search(rf"(?<![\w.]){re.escape(version)}(?!\.?\w)", text) is not None
 
 
 def describe(change):
@@ -180,4 +185,5 @@ def main():
             out.write(f"changed={'true' if changes else 'false'}\nproblems={'true' if problems else 'false'}\n")
 
 
-main()
+if __name__ == "__main__":
+    main()
