@@ -94,7 +94,8 @@
                             <TextBlock Classes="muted" FontSize="12.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                        TextWrapping="NoWrap" Text="{Binding Description}" ToolTip.Tip="{Binding DescriptionTip}" />
                           </DockPanel>
-                          <TextBlock Grid.Column="1" Classes="small" VerticalAlignment="Center" Margin="12,0,0,0" Text="{Binding Versions}" />
+                          <TextBlock Grid.Column="1" Classes="small" VerticalAlignment="Center" Margin="12,0,0,0" Text="{Binding Versions}"
+                                     ToolTip.Tip="{Binding WhatsNew}" />
                           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="12,0,8,0">
                             <Border Classes="pill info" IsVisible="{Binding HasEdits}" ToolTip.Tip="{Binding EditsHint}">
                               <TextBlock Text="Modified" />
@@ -130,7 +131,7 @@
                               </Button>
                             </StackPanel>
                             <Button Classes="primary" MinWidth="88" HorizontalContentAlignment="Center" Content="{Binding PrimaryLabel}"
-                                    Command="{Binding InstallCommand}" IsVisible="{Binding HasPrimary}" />
+                                    Command="{Binding InstallCommand}" IsVisible="{Binding HasPrimary}" ToolTip.Tip="{Binding WhatsNew}" />
                             <Button Classes="icon" ToolTip.Tip="More">
                               <PathIcon Data="{StaticResource IconMore}" />
                               <Button.Flyout>
@@ -143,6 +144,8 @@
                                   <MenuItem Header="Reset Settings" Command="{Binding ResetSettingsCommand}" IsEnabled="{Binding CanResetSettings}"
                                             ToolTip.Tip="Move its saved settings aside, on every account and character, so it starts with its defaults" />
                                   <Separator />
+                                  <MenuItem Header="Release Notes" Command="{Binding OpenReleaseNotesCommand}" IsVisible="{Binding CanChooseLatestCommits}"
+                                            ToolTip.Tip="Opens its releases on GitHub, with every version's notes" />
                                   <MenuItem Header="Open on GitHub" Command="{Binding OpenPageCommand}" />
                                 </MenuFlyout>
                               </Button.Flyout>

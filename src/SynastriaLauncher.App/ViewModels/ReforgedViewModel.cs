@@ -73,6 +73,12 @@ public sealed partial class ReforgedPartViewModel(ReforgedPart part, ReforgedVie
 
     public string Details => owner.DetailsFor(this);
 
+    // An outdated part's patch notes since it was last current; the state pill shows them, else its usual hint.
+    public NotesCardViewModel? WhatsNew { get; set; }
+
+    public object StateTip => WhatsNew as object ?? "Switched-off parts wait in Data\\_Disabled, so switching them back on needs no "
+        + "download. Linked parts point to a shared folder: updates go there, and switching one off moves only the link";
+
     public string? SelectedVariantId => IsOn ? Variant?.Id ?? Part.Variants[0].Id : null;
 
     partial void OnIsOnChanged(bool value) => owner.SelectionChanged();
@@ -318,7 +324,11 @@ public sealed partial class ReforgedViewModel(MainViewModel main) : ObservableOb
         {
             var rows = ReforgedCatalog.Parts.Where(p => p.Section == section).Select(p =>
             {
-                var row = new ReforgedPartViewModel(p, this);
+                var row = new ReforgedPartViewModel(p, this)
+                {
+                    WhatsNew = NotesCardViewModel.From($"What's New in {p.Name}", status.NotesFor(status.Get(p.Id)),
+                        "Patch Notes above has the rest."),
+                };
                 row.Status = status.Get(p.Id);
                 row.Variant = row.Variants.First(v => v.Id == (status.Get(p.Id).InstalledVariant ?? p.Variants[0].Id));
                 row.IsOn = current[p.Id] is not null;
@@ -452,6 +462,9 @@ public sealed partial class ReforgedViewModel(MainViewModel main) : ObservableOb
 
     [RelayCommand]
     private static void OpenSite() => GameProcess.OpenUrl(ReforgedCatalog.Site);
+
+    [RelayCommand]
+    private static void OpenPatchNotes() => GameProcess.OpenUrl(ReforgedChangelog.Page);
 
     [RelayCommand]
     private static void OpenDiscord() => GameProcess.OpenUrl(ReforgedCatalog.Discord);

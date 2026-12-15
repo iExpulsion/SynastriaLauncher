@@ -137,6 +137,16 @@ public sealed partial class AddonItemViewModel(AddonSource source, AddonsViewMod
 
     [RelayCommand]
     private void OpenPage() => GameProcess.OpenUrl(Source.PageUrl);
+
+    // What an available update brings, from its releases' notes; null until they're read, or when there are none.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasWhatsNew))]
+    public partial NotesCardViewModel? WhatsNew { get; set; }
+
+    public bool HasWhatsNew => WhatsNew is not null;
+
+    [RelayCommand]
+    private void OpenReleaseNotes() => GameProcess.OpenUrl($"https://github.com/{Repo}/releases");
 }
 
 public sealed partial class AddonSectionViewModel(string title, IReadOnlyList<AddonItemViewModel> items, AddonsViewModel owner)
@@ -335,6 +345,8 @@ public sealed partial class AddonsViewModel(MainViewModel main) : ObservableObje
                 item.Check = check;
             }
             IsChecking = false;
+            RefreshVisible();
+            await Task.WhenAll(checking.Select(LoadWhatsNewAsync));
         }
         RefreshVisible();
     }
@@ -344,6 +356,17 @@ public sealed partial class AddonsViewModel(MainViewModel main) : ObservableObje
         item.Check = await AddonChecker.CheckAsync(main.GitHub, item.Source, AddOnsPath!, main.Data.Installed.GetValueOrDefault(item.Id),
             main.Data.UsesLatestCommits(item.Id));
         RefreshVisible();
+        await LoadWhatsNewAsync(item);
+    }
+
+    // Release notes only for an update to a newer release; following commits has none to show.
+    private async Task LoadWhatsNewAsync(AddonItemViewModel item)
+    {
+        var check = item.Check;
+        var notes = check is { State: AddonState.UpdateAvailable, FollowsRelease: true }
+            ? ReleaseNotes.Between(await main.GitHub.GetReleaseNotesAsync(item.Repo), check.LocalVersion, check.ReleaseTag!)
+            : [];
+        item.WhatsNew = NotesCardViewModel.From($"What's New in {item.Name}", notes, "Release Notes in the … menu has the rest.");
     }
 
     private string BackupNote => main.Data.KeepAddonBackups

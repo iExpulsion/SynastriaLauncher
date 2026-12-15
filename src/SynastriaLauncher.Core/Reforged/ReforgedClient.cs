@@ -64,6 +64,23 @@ public sealed partial class ReforgedClient : IDisposable
         return versions;
     }
 
+    // The patch notes page, newest version first; empty when it can't be read.
+    public async Task<IReadOnlyList<ReforgedChange>> GetChangelogAsync(CancellationToken cancel = default)
+    {
+        IReadOnlyList<ReforgedChange> changes = [];
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+            timeout.CancelAfter(TimeSpan.FromSeconds(30));
+            changes = ReforgedChangelog.Parse(await _http.GetStringAsync(ReforgedChangelog.Page, timeout.Token));
+        }
+        catch (Exception e) when (e is HttpRequestException || e is TaskCanceledException && !cancel.IsCancellationRequested)
+        {
+            changes = [];
+        }
+        return changes;
+    }
+
     // Downloads into partPath, picking up where an earlier attempt stopped when the server still has the same file. A
     // .part that's already full size is left for the caller to verify (and delete if it doesn't match).
     public async Task DownloadAsync(string bucketPath, string partPath, RemoteFile remote, IProgress<long>? progress = null,

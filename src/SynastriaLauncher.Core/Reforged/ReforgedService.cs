@@ -14,8 +14,10 @@ public enum ReforgedPartState
 // InstalledVariant is the variant whose files are all there (current or not), or the one last installed. Targets
 // maps each of the part's linked files to what the link points to. Parked parts were switched off: their files (or
 // links) wait in Data\_Disabled, where the game doesn't load them, and State describes those files.
+// SeenVersion is the newest patch notes version when the part was last found current, so an update's notes start there.
 public sealed record PartStatus(ReforgedPart Part, ReforgedPartState State, string? InstalledVariant, bool Linked,
-    IReadOnlyDictionary<string, bool> CurrentFiles, IReadOnlyDictionary<string, string>? Targets = null, bool Parked = false)
+    IReadOnlyDictionary<string, bool> CurrentFiles, IReadOnlyDictionary<string, string>? Targets = null, bool Parked = false,
+    string? SeenVersion = null)
 {
     public bool IsOn => State != ReforgedPartState.NotInstalled && !Parked;
 }
@@ -25,8 +27,15 @@ public sealed record ReforgedStatus(
     IReadOnlyList<PartStatus> Parts,
     IReadOnlyDictionary<string, RemoteFile> Remote,
     IReadOnlyDictionary<string, string> Versions,
-    string? SharedFolder = null)
+    string? SharedFolder = null,
+    IReadOnlyList<ReforgedChange>? Changelog = null)
 {
+    // An outdated part's patch notes since it was last current; empty for any other part.
+    public IReadOnlyList<NoteRelease> NotesFor(PartStatus part) =>
+        part.State == ReforgedPartState.UpdateAvailable && Changelog is { Count: > 0 } changes
+            ? ReforgedChangelog.NotesFor(changes, ReforgedChangelog.Letters(part.Part), part.SeenVersion)
+            : [];
+
     public PartStatus Get(string id) => Parts.First(p => p.Part.Id == id);
 
     public long Size(ReforgedVariant variant) => variant.BucketPaths.Sum(p => Remote[p].Size);
@@ -83,7 +92,8 @@ public sealed class ReforgedService(ReforgedClient client, string cachePath)
         [property: JsonPropertyName("size")] long Size,
         [property: JsonPropertyName("written")] long WrittenTicks,
         [property: JsonPropertyName("etag")] string ETag,
-        [property: JsonPropertyName("variant")] string? Variant = null);
+        [property: JsonPropertyName("variant")] string? Variant = null,
+        [property: JsonPropertyName("seen")] string? Seen = null);
 
     private Dictionary<string, CacheEntry> LoadCache()
     {
@@ -140,6 +150,8 @@ public sealed class ReforgedService(ReforgedClient client, string cachePath)
             remote[path] = await client.HeadAsync(path, cancel);
         }
         var versions = await client.GetVersionsAsync(cancel);
+        var changelog = await client.GetChangelogAsync(cancel);
+        var latestNotes = ReforgedChangelog.Latest(changelog);
         var cache = LoadCache();
         var parts = new List<PartStatus>();
         var index = 0;
@@ -177,11 +189,24 @@ public sealed class ReforgedService(ReforgedClient client, string cachePath)
                 : present.Count < part.Files.Count ? ReforgedPartState.Partial
                 : ReforgedPartState.UpdateAvailable;
             var targets = present.Where(f => IsLink(Path.Combine(data, f))).ToDictionary(f => f, f => Resolve(Path.Combine(data, f)));
-            parts.Add(new PartStatus(part, state, present.Count == 0 ? null : installedVariant, linked, currentFiles, targets, parked));
+            var seen = MarkSeen(cache, present.Select(f => Resolve(Path.Combine(data, f))).ToList(),
+                state == ReforgedPartState.Current ? latestNotes : null);
+            parts.Add(new PartStatus(part, state, present.Count == 0 ? null : installedVariant, linked, currentFiles, targets, parked, seen));
         }
         SaveCache(cache);
         var sharedFolders = parts.SelectMany(p => p.Targets?.Values ?? []).Select(Path.GetDirectoryName).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        return new ReforgedStatus(parts, remote, versions, sharedFolders.Count == 1 ? sharedFolders[0] : null);
+        return new ReforgedStatus(parts, remote, versions, sharedFolders.Count == 1 ? sharedFolders[0] : null, changelog);
+    }
+
+    // A current part's files remember the newest notes version (current); an outdated one's keep what they had. Returns
+    // the version its first file remembers.
+    private static string? MarkSeen(Dictionary<string, CacheEntry> cache, IReadOnlyList<string> files, string? current)
+    {
+        foreach (var file in files.Where(f => current is not null && cache.ContainsKey(f)))
+        {
+            cache[file] = cache[file] with { Seen = current };
+        }
+        return files.Count > 0 ? cache.GetValueOrDefault(files[0])?.Seen : null;
     }
 
     // What changing to the selection takes. Switching a part off parks its files (a link moves, never what it points

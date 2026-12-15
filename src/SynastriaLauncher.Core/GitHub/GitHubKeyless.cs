@@ -108,6 +108,21 @@ public sealed partial class GitHubKeyless : IDisposable
 
     private static string EscapePath(string path) => string.Join('/', path.Split('/').Select(Uri.EscapeDataString));
 
+    // The newest releases' notes, from the releases Atom feed; empty when it can't be read.
+    public async Task<IReadOnlyList<NoteRelease>> GetReleaseNotesAsync(string repo, CancellationToken cancel = default)
+    {
+        IReadOnlyList<NoteRelease> notes = [];
+        try
+        {
+            notes = ReleaseNotes.ParseAtom(await GetTextOrNullAsync($"https://github.com/{repo}/releases.atom", cancel) ?? "");
+        }
+        catch (Exception e) when (e is HttpRequestException || e is TaskCanceledException && !cancel.IsCancellationRequested)
+        {
+            notes = [];
+        }
+        return notes;
+    }
+
     public Task<string?> GetRawFileAsync(string repo, string gitRef, string path, CancellationToken cancel = default) =>
         GetTextOrNullAsync(RawUrl(repo, gitRef, path), cancel);
 

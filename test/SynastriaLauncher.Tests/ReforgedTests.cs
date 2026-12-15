@@ -1,8 +1,9 @@
 // Covers Project Reforged installs against a fake download bucket: ETag checks (plain and multipart), the
 // downloads page's combination rules, installing, resuming, switching variants, removing, refusing a corrupted
-// download, updating through links, and the patches its parts need or Reforged recommends.
+// download, updating through links, the patches its parts need or Reforged recommends, and each part's patch notes.
 
 using System.Net;
+using SynastriaLauncher.Core;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using SynastriaLauncher.Core.Patching;
@@ -25,6 +26,7 @@ public sealed class ReforgedTests : IDisposable
         public Dictionary<string, string> ETags { get; } = new();
         public List<string> Requests { get; } = [];
         public bool Corrupt { get; set; }
+        public string Changelog { get; set; } = "";
 
         public FakeBucket()
         {
@@ -46,7 +48,11 @@ public sealed class ReforgedTests : IDisposable
             var url = request.RequestUri!.AbsoluteUri;
             var path = url.StartsWith(ReforgedCatalog.BucketBase) ? url[ReforgedCatalog.BucketBase.Length..] : null;
             HttpResponseMessage response;
-            if (path is null)
+            if (url == ReforgedChangelog.Page)
+            {
+                response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Changelog) };
+            }
+            else if (path is null)
             {
                 response = new HttpResponseMessage(HttpStatusCode.OK)
                 {
@@ -163,6 +169,66 @@ public sealed class ReforgedTests : IDisposable
         Assert.Equal(ReforgedPartState.UpdateAvailable, after.Get("gear").State);
         var plan = ReforgedService.Plan(after, after.CurrentSelection());
         Assert.Equal(["patch-G.mpq"], plan.Downloads.Select(d => d.File));
+    }
+
+    // A version block of the patch notes page, as Project Reforged writes it.
+    private static string NotesBlock(string version, string date, params (string Letter, string Item)[] groups) =>
+        $"<div class=\"version-block\" id=\"v{version}\"><div class=\"version-header\"><div class=\"version-num\">v{version}</div>"
+        + $"<div class=\"version-date\">{date}</div></div><div class=\"version-body\">"
+        + string.Concat(groups.Select(g => $"<div class=\"patch-group\"><div class=\"patch-group-tag\">Patch {g.Letter}</div><ul>\n<li>{g.Item}</li>\n</ul></div>"))
+        + "</div></div>";
+
+    // The patch notes page parses into versions, dates and each patch letter's lines, entities decoded.
+    [Fact]
+    public void ParsesPatchNotesPage()
+    {
+        var html = NotesBlock("1.7.1", "December 14th, 2026", ("C", "Centaur casters &amp; <a href=\"#\">kin</a>"), ("P", "Spell names"))
+            + NotesBlock("1.7.0", "December 2nd, 2026", ("C", "Gnolls"), ("C", "Frostsabers"));
+        var changes = ReforgedChangelog.Parse(html);
+        Assert.Equal(["1.7.1", "1.7.0"], changes.Select(c => c.Version));
+        Assert.Equal(new DateTime(2026, 12, 14), changes[0].Date!.Value.Date);
+        Assert.Equal(["Centaur casters & kin"], changes[0].ByPatch["C"]);
+        Assert.Equal(["Gnolls", "Frostsabers"], changes[1].ByPatch["C"]);
+        Assert.Equal("1.7.1", ReforgedChangelog.Latest(changes));
+    }
+
+    // A part's notes are its own letters' lines after the version it was seen current at; a part with several
+    // letters gets a heading per letter; with nothing seen, only the newest version touching it.
+    [Fact]
+    public void PartNotesStartAfterTheSeenVersion()
+    {
+        var changes = ReforgedChangelog.Parse(
+            NotesBlock("1.3", "May 3rd, 2026", ("B", "New bridge"), ("D", "Trees"))
+            + NotesBlock("1.2", "May 2nd, 2026", ("G", "Helmets"))
+            + NotesBlock("1.1", "May 1st, 2026", ("B", "Old bridge")));
+        var world = ReforgedChangelog.NotesFor(changes, ["B", "D", "E"], "1.1");
+        Assert.Equal(["v1.3"], world.Select(r => r.Version));
+        Assert.Equal(["Patch B", "New bridge", "Patch D", "Trees"], world[0].Lines.Select(l => l.Text));
+        Assert.Equal(NoteKind.Heading, world[0].Lines[0].Kind);
+        var gear = ReforgedChangelog.NotesFor(changes, ["G"], null);
+        Assert.Equal(["v1.2"], gear.Select(r => r.Version));
+        Assert.Equal(NoteKind.Bullet, gear[0].Lines[0].Kind);
+        Assert.Equal(["v1.3", "v1.1"], ReforgedChangelog.NotesFor(changes, ["B"], "1.0").Select(r => r.Version));
+    }
+
+    // A part checked as current remembers the newest notes version, so its next update shows only what came after.
+    [Fact]
+    public async Task UpdateNotesStartWhereThePartWasCurrent()
+    {
+        var (service, bucket, client) = Setup();
+        using var _c = client;
+        bucket.Changelog = NotesBlock("1.0", "May 1st, 2026", ("G", "First gear"));
+        var status = await service.CheckAsync(Game, cancel: TestContext.Current.CancellationToken);
+        await service.ApplyAsync(Game, ReforgedService.Plan(status, Core()), Core(), cancel: TestContext.Current.CancellationToken);
+        var current = await service.CheckAsync(Game, cancel: TestContext.Current.CancellationToken);
+        Assert.Equal("1.0", current.Get("gear").SeenVersion);
+        Assert.Empty(current.NotesFor(current.Get("gear")));
+        bucket.Set("patches/patch-G.mpq", Random(700, 3));
+        bucket.Changelog = NotesBlock("1.1", "May 2nd, 2026", ("G", "New gear"), ("C", "Creatures")) + bucket.Changelog;
+        var after = await service.CheckAsync(Game, cancel: TestContext.Current.CancellationToken);
+        var notes = after.NotesFor(after.Get("gear"));
+        Assert.Equal(["v1.1"], notes.Select(r => r.Version));
+        Assert.Equal(["New gear"], notes[0].Lines.Select(l => l.Text));
     }
 
     // An interrupted download resumes from its .part file with a ranged request.

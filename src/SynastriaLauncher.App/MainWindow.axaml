@@ -139,7 +139,7 @@
         </StackPanel>
 
         <Border DockPanel.Dock="Right" Margin="0,0,16,0" VerticalAlignment="Center" IsVisible="{Binding LauncherUpdate, Converter={x:Static ObjectConverters.IsNotNull}}">
-          <Button Command="{Binding UpdateLauncherCommand}" ToolTip.Tip="Download and restart into the new launcher">
+          <Button Command="{Binding UpdateLauncherCommand}" ToolTip.Tip="{Binding LauncherUpdateTip}">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <PathIcon Data="{StaticResource IconDownload}" Width="16" Height="16" Foreground="{StaticResource Amber}" />
               <TextBlock Text="{Binding LauncherUpdateStatus}" />

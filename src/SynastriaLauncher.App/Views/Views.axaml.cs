@@ -31,3 +31,8 @@ public partial class SettingsView : UserControl
 {
     public SettingsView() => InitializeComponent();
 }
+
+public partial class NotesCard : UserControl
+{
+    public NotesCard() => InitializeComponent();
+}

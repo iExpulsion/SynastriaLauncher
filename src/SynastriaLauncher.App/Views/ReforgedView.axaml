@@ -60,6 +60,7 @@
           <DockPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
               <Button Content="Website" Command="{Binding OpenSiteCommand}" />
+              <Button Content="Patch Notes" Command="{Binding OpenPatchNotesCommand}" ToolTip.Tip="Every version's changes, on their site" />
               <Button Content="Discord" Command="{Binding OpenDiscordCommand}" />
               <Button Content="Support Them on Ko-fi" Command="{Binding OpenKoFiCommand}" />
             </StackPanel>
@@ -145,8 +146,7 @@
                                 <TextBlock Text="{Binding ChangeLabel}" />
                               </Border>
                               <Border Classes="pill" Classes.good="{Binding IsGood}" Classes.accent="{Binding IsAccent}" Classes.info="{Binding IsInfo}"
-                                      IsVisible="{Binding !HasChange}"
-                                      ToolTip.Tip="Switched-off parts wait in Data\_Disabled, so switching them back on needs no download. Linked parts point to a shared folder: updates go there, and switching one off moves only the link">
+                                      IsVisible="{Binding !HasChange}" ToolTip.Tip="{Binding StateTip}">
                                 <TextBlock Text="{Binding StateLabel}" />
                               </Border>
                             </StackPanel>

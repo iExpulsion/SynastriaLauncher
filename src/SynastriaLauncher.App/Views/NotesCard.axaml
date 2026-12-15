@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SynastriaLauncher.App.ViewModels"
+             xmlns:core="using:SynastriaLauncher.Core"
+             x:Class="SynastriaLauncher.App.Views.NotesCard"
+             x:DataType="vm:NotesCardViewModel">
+  <!-- What's New hover card: each release's version and date, then its headings, bullets and paragraphs. -->
+  <StackPanel Classes="card">
+    <TextBlock Classes="cardTitle" Text="{Binding Title}" />
+    <ItemsControl ItemsSource="{Binding Releases}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <StackPanel Spacing="12" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="core:NoteRelease">
+          <StackPanel Spacing="5">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Right" Classes="small" VerticalAlignment="Center" Text="{Binding DateLabel}"
+                         IsVisible="{Binding HasDate}" />
+              <TextBlock Classes="noteVersion" Text="{Binding Version}" />
+            </DockPanel>
+            <ItemsControl ItemsSource="{Binding Lines}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Spacing="4" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="core:NoteLine">
+                  <Panel>
+                    <TextBlock Classes="cardHeading" Margin="0,4,0,0" Text="{Binding Text}" IsVisible="{Binding IsHeading}" />
+                    <DockPanel IsVisible="{Binding IsBullet}">
+                      <TextBlock DockPanel.Dock="Left" Classes="bullet" Text="•" />
+                      <TextBlock TextWrapping="Wrap">
+                        <Run FontWeight="SemiBold" Text="{Binding LeadPrefix}" /><Run Text="{Binding Text}" />
+                      </TextBlock>
+                    </DockPanel>
+                    <TextBlock TextWrapping="Wrap" IsVisible="{Binding IsText}">
+                      <Run FontWeight="SemiBold" Text="{Binding LeadPrefix}" /><Run Text="{Binding Text}" />
+                    </TextBlock>
+                  </Panel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <TextBlock Classes="small" Text="{Binding Footer}" IsVisible="{Binding HasFooter}" TextWrapping="Wrap" />
+  </StackPanel>
+</UserControl>

@@ -72,6 +72,12 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     public partial string LauncherUpdateStatus { get; set; } = "";
 
+    // The update button's hover card: what the new launcher brings, or the plain hint until its notes are read.
+    [ObservableProperty]
+    public partial object LauncherUpdateTip { get; set; } = UpdateHint;
+
+    private const string UpdateHint = "Download and restart into the new launcher";
+
     [ObservableProperty]
     public partial bool IsCheckingLauncher { get; set; }
 
@@ -244,6 +250,11 @@ public sealed partial class MainViewModel : ObservableObject
         {
             LauncherUpdate = await SelfUpdate.CheckAsync(GitHub, SelfUpdate.CurrentVersion);
             LauncherUpdateStatus = LauncherUpdate is null ? "Up to Date" : $"Version {LauncherUpdate.Tag} Available";
+            var notes = LauncherUpdate is null ? []
+                : ReleaseNotes.Between(await GitHub.GetReleaseNotesAsync(SelfUpdate.Repo), SelfUpdate.CurrentVersion.ToString(3),
+                    LauncherUpdate.Tag);
+            LauncherUpdateTip = (object?)NotesCardViewModel.From("What's New in the Launcher", notes,
+                "Click to update; every version's notes are on GitHub.") ?? UpdateHint;
         }
         catch (HttpRequestException)
         {
