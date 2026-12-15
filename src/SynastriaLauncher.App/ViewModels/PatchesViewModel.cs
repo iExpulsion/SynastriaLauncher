@@ -12,6 +12,7 @@ public sealed partial class PatchItemViewModel(PatchDefinition patch, PatchesVie
     public string Summary => Patch.Summary;
     public string Title => Patch.Title;
     public string Description => Patch.Description;
+    public IReadOnlyList<PatchDetail> Details => Patch.DetailList;
     public bool Experimental => Patch.Experimental;
     public string Warning => Patch.Warning ?? "";
     public bool HasWarning => Warning.Length > 0;
@@ -57,7 +58,9 @@ public sealed partial class PatchItemViewModel(PatchDefinition patch, PatchesVie
 
     public string StatusHint => SkippedReason.Length > 0
         ? $"The game's code didn't match this patch when it last started, so it was left out: {SkippedReason}"
-        : Description;
+        : Status == PatchStatus.Unavailable
+            ? "Your game's code doesn't match what this patch changes, so it can't be applied."
+            : Description;
 
     public bool HasChange => IsOn != WasOn;
     public bool ShowStatus => !HasChange && (IsPartial || IsBad);

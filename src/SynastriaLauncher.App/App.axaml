@@ -191,6 +191,54 @@
       <Setter Property="Foreground" Value="{StaticResource Faint}" />
     </Style>
 
+    <!-- Tooltips: one raised card for every hint in the app. Rich ones (a patch's card) lay out a StackPanel.card. -->
+    <Style Selector="ToolTip">
+      <Setter Property="Background" Value="#1A2840" />
+      <Setter Property="BorderBrush" Value="#30445F" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="12,9" />
+      <Setter Property="MaxWidth" Value="420" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Foreground" Value="{StaticResource Text}" />
+    </Style>
+    <Style Selector="ToolTip TextBlock">
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="LineHeight" Value="18" />
+    </Style>
+    <Style Selector="StackPanel.card">
+      <Setter Property="Spacing" Value="10" />
+      <Setter Property="Width" Value="380" />
+      <Setter Property="Margin" Value="2,3" />
+    </Style>
+    <Style Selector="TextBlock.cardTitle">
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{StaticResource Frost}" />
+    </Style>
+    <Style Selector="TextBlock.cardHeading">
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{StaticResource Amber}" />
+    </Style>
+    <Style Selector="TextBlock.bullet">
+      <Setter Property="Foreground" Value="{StaticResource Frost}" />
+      <Setter Property="Margin" Value="2,0,8,0" />
+    </Style>
+    <Style Selector="Border.code">
+      <Setter Property="Background" Value="{StaticResource Window}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="10,6" />
+    </Style>
+    <Style Selector="TextBlock.code">
+      <Setter Property="FontFamily" Value="Consolas, Cascadia Mono, monospace" />
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="TextWrapping" Value="NoWrap" />
+      <Setter Property="Foreground" Value="#CFE6F7" />
+    </Style>
+
     <!-- Surfaces -->
     <Style Selector="Border.panel">
       <Setter Property="Background" Value="{StaticResource Card}" />

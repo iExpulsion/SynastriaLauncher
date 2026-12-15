@@ -5,7 +5,7 @@
 // Interact Key: InteractUnit("nearest") interacts with the nearest thing in front of the player. A key binding of its
 // own (Key Bindings > Synastria Launcher > Interact With Nearest) and a /interact macro command, which takes the
 // usual conditions ("/interact [@mouseover]"), call it. InteractUnit's entry jumps to a wrapper (a detour, like
-// Ground Target Macros) that keeps the function's protection: from tainted code it reports a blocked action, as the
+// the Extended Macro API's) that keeps the function's protection: from tainted code it reports a blocked action, as the
 // client does. The binding and command are added from a call wrapped around the game UI's load of its own
 // Bindings.xml, so they exist before saved keys are read, are untainted, and come back on every UI reload. What
 // counts as interactable follows the client's hover cursor logic: a lootable corpse, a friendly NPC with something to

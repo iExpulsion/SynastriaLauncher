@@ -76,7 +76,7 @@ Improvements to the game client, each with its own switch:
 | No Mail Refresh Delay | The mailbox refreshes right away instead of every 60 seconds. |
 | Interact Key | One key loots, gathers, opens and talks to whatever's nearest in front of you (see below). |
 | Cursor Optimizations | Keeps the frame rate up when you move the mouse. |
-| Ground Target Macros | Macros can drop ground spells at your cursor, on yourself or on your target (see below). |
+| Extended Macro API | Macros can drop ground spells at your cursor, on yourself or on your target, and rotation addons get cleaner macros (see below). |
 | Exact Position for Addons | Navigation addons know which floor you're on (see below). |
 | Graphics Limits | Higher limits on the video settings sliders: view distance, ground clutter and more. |
 | Camera Zoom | Set how far the camera can zoom out, up to 100 yards. |
@@ -100,7 +100,7 @@ Changes take effect the next time you start the game. Your `WowExt.exe` only get
 is applied as the game starts, and the original exe is kept as `WowExt.exe.bak`. To go back to it, use the **…**
 menu on Patches and choose **Restore Original Game**.
 
-**Ground Target Macros** adds three targets to `/cast` macros, each with a short form for long macros:
+**Extended Macro API** adds three targets to `/cast` macros, each with a short form for long macros:
 
 | Target | Short form | Where the spell lands |
 |---|---|---|
@@ -108,8 +108,12 @@ menu on Patches and choose **Restore Original Game**.
 | `@playerlocation` | `@ploc` | where you stand |
 | `@targetlocation` | `@tloc` | where your target stands |
 
-For example, `/cast [@cur] Flamestrike` or `/cast [@tloc] Death and Decay`. This patch is still marked Experimental;
-if anything acts strange, switch it off.
+For example, `/cast [@cur] Flamestrike` or `/cast [@tloc] Death and Decay`.
+
+It also gives addons macro flags: an addon sets numbered flags with `SetMacroFlag(n, on)` (`ClearMacroFlags()` turns
+them all off), and a macro line tests them with `[flag:n]`, `[flag:1/2]` for either, or `[noflag:n]`. Rotation addons
+use them to skip lines without clearing your target. In combat with no target, every flag test fails. This patch is
+still marked Experimental; if anything acts strange, switch it off.
 
 **Interact Key** adds **Interact With Nearest** to the game's Key Bindings, under **Synastria Launcher**. The key
 interacts with the nearest thing in front of you, the same as right-clicking it: it loots and skins corpses, mines

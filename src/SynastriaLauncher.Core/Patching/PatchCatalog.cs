@@ -20,6 +20,14 @@ public sealed record Routine(int Offset, byte[] Code)
     public Routine(int offset, params string[] hexLines) : this(offset, Bytes.FromHex(string.Join(" ", hexLines))) { }
 }
 
+// A block of a patch's hover card: bullet points, or code lines (macros, commands, API names) under a heading.
+public sealed record PatchDetail(string? Heading, IReadOnlyList<string> Lines, bool Code = false)
+{
+    public static PatchDetail Points(params string[] lines) => new(null, lines);
+    public static PatchDetail Section(string heading, params string[] lines) => new(heading, lines);
+    public static PatchDetail Examples(string heading, params string[] lines) => new(heading, lines, true);
+}
+
 public sealed record PatchDefinition(
     string Id,
     string Title,
@@ -32,7 +40,11 @@ public sealed record PatchDefinition(
     bool Hidden = false,
     string? Credit = null,
     bool MemoryOnly = false,
-    string? Warning = null);
+    string? Warning = null,
+    IReadOnlyList<PatchDetail>? Details = null)
+{
+    public IReadOnlyList<PatchDetail> DetailList => Details ?? [];
+}
 
 public static class PatchIds
 {
@@ -69,8 +81,8 @@ public static class PatchCatalog
     internal const string NameplateDistanceAnchor = "2E 74 01 37 00 00 C8 43";
     private const string St0ny = "From St0ny's AIO WoW EXE Patcher";
 
-    // What Recommended Setup switches on: the safe everyday patches, without view distances, nameplates or ground
-    // target macros.
+    // What Recommended Setup switches on: the safe everyday patches, without view distances, nameplates or the
+    // Extended Macro API.
     public static IReadOnlyList<string> RecommendedSetup { get; } =
     [
         PatchIds.NoAutoAfk, PatchIds.NoMailDelay, PatchIds.InterfaceEdit, PatchIds.DllLoader,
@@ -81,7 +93,7 @@ public static class PatchCatalog
     [
         new(PatchIds.InterfaceEdit, "Interface Edit", PatchGroup.Advanced,
             "Lets the game load modified interface files, such as custom login and character select screens",
-            "Lets the client load modified interface files instead of rejecting them.",
+            "The game normally refuses interface files that have been changed. This lets it load them.",
             false,
             [
                 new("04 85 C0 74 39 56", "04 85 C0 EB 39 56"),
@@ -98,16 +110,20 @@ public static class PatchCatalog
             false, [], [], Hidden: true),
         new(PatchIds.NoAutoAfk, "No Auto AFK", PatchGroup.QualityOfLife,
             "No more being marked AFK or logged out for sitting idle",
-            "Stops the client from marking you AFK after 5 idle minutes and logging you out after 30.",
+            "Sitting idle no longer changes anything.",
             false,
             [
                 new("2B 05 A4 99 B4 00 8D 88 20 6C FB FF 85 C9 0F 8C ED FD FF FF",
                     "2B 05 A4 99 B4 00 8D 88 20 6C FB FF 85 C9 E9 EE FD FF FF 90"),
             ],
-            []),
+            [],
+            Details:
+            [
+                PatchDetail.Points("No AFK flag after 5 idle minutes", "No logout after 30 idle minutes"),
+            ]),
         new(PatchIds.NoMailDelay, "No Mail Refresh Delay", PatchGroup.QualityOfLife,
             "Mail that refreshes right away",
-            "Lets the mailbox refresh right away instead of waiting 60 seconds between inbox checks.",
+            "The mailbox checks for new mail right away, instead of waiting 60 seconds between checks.",
             false,
             [
                 new("05 60 EA 00 00 68 3A 02 00 00", "05 01 00 00 00 68 3A 02 00 00"),
@@ -115,23 +131,35 @@ public static class PatchCatalog
             []),
         new(PatchIds.InteractKey, "Interact Key", PatchGroup.QualityOfLife,
             "One key loots, gathers, opens and talks to whatever's nearest in front of you",
-            "Bind Interact With Nearest in the game's Key Bindings (under Synastria Launcher), or use /interact in macros. "
-                + "It interacts with the nearest thing in front of you, as a right-click would: loots and skins corpses, mines "
-                + "veins, picks herbs, opens chests, doors and mailboxes, and talks to NPCs. Pressing again moves on to the "
-                + "next corpse or chest you haven't just opened, and corpses your skinning, herbalism or mining is too low for "
-                + "are passed over. /interact takes the usual macro conditions, like /interact [@mouseover]. "
-                + "Only works with patches loaded in memory.",
-            true, [], [], MemoryOnly: true),
+            "Uses the nearest thing in front of you, the same as right-clicking it.",
+            true, [], [], MemoryOnly: true,
+            Details:
+            [
+                PatchDetail.Points(
+                    "Loots and skins corpses",
+                    "Mines veins and picks herbs",
+                    "Opens chests, doors and mailboxes",
+                    "Talks to NPCs",
+                    "Pressing again moves on to the next corpse or chest",
+                    "Passes over corpses your skinning, herbalism or mining is too low for"),
+                PatchDetail.Section("Setup",
+                    "Bind Interact With Nearest in the game's Key Bindings, under Synastria Launcher",
+                    "Switching the patch off makes the game forget that key"),
+                PatchDetail.Examples("In Macros", "/interact", "/interact [@mouseover]", "/interact [mod:shift] target; nearest"),
+            ]),
         new(PatchIds.CursorOptimizations, "Cursor Optimizations", PatchGroup.QualityOfLife,
             "Keeps the frame rate up when you move the mouse",
-            "Each time the mouse moves, the game hides the Windows cursor and has the graphics card show its own cursor again, "
-                + "which is slow, and it keeps sending its cursor to the graphics card even when it looks the same, which DXVK "
-                + "makes slow too. This leaves the cursor in place while it's shown and skips the sends that wouldn't change "
-                + "anything. Only works with patches loaded in memory.",
-            true, [], [], MemoryOnly: true),
+            "Moving the mouse no longer drags the frame rate down.",
+            true, [], [], MemoryOnly: true,
+            Details:
+            [
+                PatchDetail.Points(
+                    "The game hides and redraws its cursor on every mouse move; this leaves it in place while it's shown",
+                    "Skips cursor updates that wouldn't change anything, which are slow under DXVK"),
+            ]),
         new(PatchIds.DllLoader, "DLL Loader", PatchGroup.Advanced,
             "Loads the launcher's patches and DLL mods when the game starts",
-            "Loads SynastriaLauncher.dll from the game folder, then every DLL in the chosen folder (inside the game folder), when the game starts.",
+            "Starts the launcher's patches and your DLL mods when the game starts.",
             false,
             [],
             [
@@ -153,22 +181,37 @@ public static class PatchCatalog
                     "04 00"),
                 new(0x1F40,
                     "6B 65 72 6E 65 6C 33 32 2E 64 6C 6C 00 00 00 00 4C 6F 61 64 4C 69 62 72 61 72 79 45 78 41 00"),
+            ],
+            Details:
+            [
+                PatchDetail.Points(
+                    "Loads SynastriaLauncher.dll from the game folder",
+                    "Then loads every DLL in the folder set below, inside the game folder",
+                    "Every other patch needs it: switching one on switches this on too"),
             ]),
         new(PatchIds.CameraZoom, "Camera Zoom", PatchGroup.Visuals,
             "Set how far the camera can zoom out",
-            "Replaces the game's camera zoom limit (30 yards on its slider, 50 at most) with the distance set here. The "
-                + "game's Max Camera Distance slider (Interface, Camera) then goes from half this distance to all of it. Only "
-                + "works with patches loaded in memory.",
-            true, [], [], MemoryOnly: true),
+            "Replaces the game's zoom limit with the distance set below.",
+            true, [], [], MemoryOnly: true,
+            Details:
+            [
+                PatchDetail.Points(
+                    "The game allows 30 yards on its slider, 50 at most",
+                    "Its Max Camera Distance slider (Interface, Camera) then runs from half this distance to all of it"),
+            ]),
         new(PatchIds.CameraFov, "Field of View", PatchGroup.Visuals,
             "A wider (or narrower) camera view",
-            "Sets how wide the camera sees; the game's own is 90 degrees. Also adds a cameraFov setting to try angles in "
-                + "game: /console cameraFov 110 changes it at once, until the game restarts. Only works with patches loaded in "
-                + "memory.",
-            true, [], [], MemoryOnly: true),
+            "Sets how wide the camera sees. The game's own is 90 degrees.",
+            true, [], [], MemoryOnly: true,
+            Details:
+            [
+                PatchDetail.Examples("Try Angles in Game", "/console cameraFov 110"),
+                PatchDetail.Points("Changes it at once, until the game restarts"),
+            ]),
         new(PatchIds.GraphicsLimits, "Graphics Limits", PatchGroup.Visuals,
             "Higher limits on the video settings sliders (view distance, ground clutter and more)",
-            "Raises the view distance, horizon, object detail and ground clutter limits, and the video menu sliders to match.",
+            "Raises the limits on view distance, horizon, object detail and ground clutter. The video settings sliders go "
+                + "higher to match.",
             false,
             [
                 new("37 43 AB EA 45 44 AB EA C5 44 90 C2", "37 43 00 40 1C 46 00 40 1C 46 90 C2"),
@@ -190,7 +233,7 @@ public static class PatchCatalog
             Warning: "Heavy with Project Reforged: higher view distances load much more of the world, which can cut frame rates or crash the game, especially on AMD graphics cards. Keep the sliders low if that happens."),
         new(PatchIds.NoZoomFade, "No Zoom Transparency", PatchGroup.Visuals,
             "Your character no longer turns see-through when zoomed in close",
-            "Keeps your character from turning see-through when the camera is zoomed in close.",
+            "Your character stays solid when the camera is zoomed in close.",
             false,
             [
                 new("8A 55 FC 88 96 CB 00 00 00 8B B6 5C", "8A 55 FC 90 90 90 90 90 90 8B B6 5C"),
@@ -199,7 +242,7 @@ public static class PatchCatalog
             Credit: St0ny),
         new(PatchIds.HdPortraits, "HD Portraits", PatchGroup.Visuals,
             "Sharper character portraits on unit frames",
-            "Renders unit frame portraits at 256x256 instead of 64x64, so they look much sharper.",
+            "Unit frame portraits render at 256 × 256 instead of 64 × 64, so they look much sharper.",
             false,
             [
                 new("89 45 FC E8 93 0B EA FF 83 C4 2C A3", "89 45 FC E8 23 7F 7E 00 83 C4 2C A3"),
@@ -219,11 +262,11 @@ public static class PatchCatalog
             Credit: St0ny),
         new(PatchIds.NameplateDistance, "Nameplate Distance", PatchGroup.Nameplates,
             "Nameplates show from farther away",
-            "Shows nameplates farther away than the default 41 yards.",
+            "Nameplates show farther away than the game's 41 yards, up to the distance set below.",
             false, [], []),
         new(PatchIds.NameplateSort, "Nameplate Sorting", PatchGroup.Nameplates,
             "Nearer nameplates draw over farther ones, with your target on top",
-            "Draws nearer nameplates over farther ones, with your target always on top.",
+            "Nearer nameplates draw over farther ones, and your target's is always on top.",
             false,
             [
                 new("D9 E8 8D 46 74 50 68 10 58 49 00 57 6A 04", "D9 E8 8D 46 74 50 68 00 E3 DF 00 57 6A 04"),
@@ -247,7 +290,7 @@ public static class PatchCatalog
             ]),
         new(PatchIds.NameplateStack, "Nameplate Stacking", PatchGroup.Nameplates,
             "Nameplates don't pile on top of each other",
-            "Moves overlapping nameplates apart so they don't cover each other, gliding into place.",
+            "Overlapping nameplates glide apart so they don't cover each other. Set the spacing below.",
             false,
             [
                 new("6A 00 E8 B4 C7 11 00 56 E8 AE C7 22 00 83 C4 08", "6A 00 E8 B4 C7 11 00 56 E8 1E 57 90 00 83 C4 08"),
@@ -283,14 +326,24 @@ public static class PatchCatalog
             ]),
         new(PatchIds.NameplateUnits, "Nameplate Unit Tokens", PatchGroup.Nameplates,
             "Nameplate addons can read every nameplate, not just your target's",
-            "Gives nameplate addons what AwesomeWotLK gives them on other servers, so health, auras, cast bars and quest icons "
-                + "show on every nameplate instead of only your target, mouseover and focus. Adds the unit names nameplate1, "
-                + "nameplate2 and so on, C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlateForUnit, and the NAME_PLATE "
-                + "events. Don't use it together with AwesomeWotLK. Only works with patches loaded in memory.",
-            true, [], [], MemoryOnly: true),
+            "Nameplate addons such as DragonUI show health, auras, cast bars and quest icons on every nameplate, not only "
+                + "your target, mouseover and focus.",
+            true, [], [], MemoryOnly: true,
+            Warning: "Don't use it together with AwesomeWotLK, which adds the same things.",
+            Details:
+            [
+                PatchDetail.Examples("For Addon Authors",
+                    "nameplate1, nameplate2, …",
+                    "C_NamePlate.GetNamePlates()",
+                    "C_NamePlate.GetNamePlateForUnit(unit)",
+                    "NAME_PLATE_CREATED",
+                    "NAME_PLATE_UNIT_ADDED",
+                    "NAME_PLATE_UNIT_REMOVED"),
+                PatchDetail.Points("The same API AwesomeWotLK adds on other servers"),
+            ]),
         new(PatchIds.ShortNumbers, "Short Combat Numbers", PatchGroup.CombatText,
             "Big damage and healing numbers shortened (12.3K, 1.2M)",
-            "Shows damage and healing numbers over targets from 10,000 up as 12.3K, 1.2M or 2B.",
+            "Damage and healing numbers over targets are shortened from 10,000 up.",
             false,
             [
                 new("56 68 9C 28 9E 00 8D 45 E0 6A 20 50 E8 9C CC 04 00",
@@ -314,10 +367,15 @@ public static class PatchCatalog
                     "8B 44 24 10 3D 10 27 00 00 7C 31 B9 48 E1 DF 00 BA 80 E0 DF 00 3D 0E 42 0F 00 7C 1B B9 50 E1 DF",
                     "00 BA 88 E0 DF 00 3D B0 06 9A 3B 7C 0A B9 58 E1 DF 00 BA 90 E0 DF 00 E9 FB FE FF FF E9 2F 0F 97",
                     "FF CC CC CC CC CC CC CC 2B 25 2E 31 66 4B 00 00 2B 25 2E 31 66 4D 00 00 2B 25 2E 31 66 42 00 00"),
+            ],
+            Details:
+            [
+                PatchDetail.Points("12,345 shows as 12.3K", "1,234,567 as 1.2M", "2,000,000,000 as 2B"),
             ]),
         new(PatchIds.DamageColors, "Damage Number Colors", PatchGroup.CombatText,
             "Big hits shown in color",
-            "Colors damage numbers over targets by damage amount.",
+            "Damage numbers over targets are colored by how big the hit is. Set the amounts and colors below; the biggest "
+                + "tier a hit reaches wins.",
             false,
             [
                 new("83 E1 02 51 52 E8 03 3C 0C 00", "83 E1 02 51 52 E8 D3 BD 6D 00"),
@@ -328,19 +386,33 @@ public static class PatchCatalog
                     "8B 45 0C EB 03 8B 45 08 B9 40 E2 DF 00 8B 11 85 D2 74 10 39 D0 7D 05 83 C1 08 EB F1 83 C1 04 89",
                     "4C 24 10 E9 08 7E 9E FF"),
             ]),
-        new(PatchIds.GroundTargets, "Ground Target Macros", PatchGroup.QualityOfLife,
-            "Macros can drop ground spells at your cursor, on yourself or on your target",
-            "Adds [@cursor], [@playerlocation] and [@targetlocation] (or the short [@cur], [@ploc] and [@tloc]) to /cast "
-                + "macros for spells you place on the ground, like Flamestrike, Flare or Death and Decay: no targeting circle, "
-                + "and the game's usual range and placement rules apply. Also lets rotation addons skip macro lines with "
-                + "[flag:n] instead of clearing your target. Only works with patches loaded in memory.",
-            true, [], [], MemoryOnly: true),
+        new(PatchIds.GroundTargets, "Extended Macro API", PatchGroup.QualityOfLife,
+            "Ground spells at your cursor, on yourself or on your target, and cleaner rotation addon macros",
+            "New macro options for you and for addons.",
+            true, [], [], MemoryOnly: true,
+            Details:
+            [
+                PatchDetail.Section("Ground Spells",
+                    "Drops spells like Flamestrike, Flare or Death and Decay with no targeting circle",
+                    "The game's usual range and placement rules still apply"),
+                PatchDetail.Examples("Targets (Short Form)",
+                    "[@cursor]          [@cur]    under your mouse",
+                    "[@playerlocation]  [@ploc]   where you stand",
+                    "[@targetlocation]  [@tloc]   where your target stands",
+                    "/cast [@cur] Flamestrike"),
+                PatchDetail.Section("For Addons",
+                    "Rotation addons skip macro lines with [flag:n] instead of clearing your target",
+                    "Addons set flags with SetMacroFlag(n, on)"),
+            ]),
         new(PatchIds.PlayerPosition, "Exact Position for Addons", PatchGroup.QualityOfLife,
             "Navigation addons know which floor you're on",
-            "The game only tells addons where you are on a flat map, so in a dungeon with rooms above each other they have to "
-                + "guess your floor. This adds a function, GetPlayerWorldPosition, that gives your exact position with its "
-                + "height, for addons that use it. Only works with patches loaded in memory.",
-            true, [], [], MemoryOnly: true),
+            "In dungeons with rooms above each other, navigation addons no longer have to guess your floor.",
+            true, [], [], MemoryOnly: true,
+            Details:
+            [
+                PatchDetail.Points("The game only gives addons a flat map position"),
+                PatchDetail.Examples("For Addon Authors", "GetPlayerWorldPosition()  → x, y, z, map ID"),
+            ]),
     ];
 
     // Everything except the two exe patches is applied in memory by SynastriaLauncher.dll at startup, from its own C++

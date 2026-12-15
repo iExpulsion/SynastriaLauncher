@@ -16,4 +16,19 @@ public sealed class PatchCatalogTests
         Assert.DoesNotContain(PatchIds.GroundTargets, PatchCatalog.RecommendedSetup);
         Assert.DoesNotContain(PatchIds.NameplateUnits, PatchCatalog.RecommendedSetup);
     }
+
+    // Every visible patch's hover card has a short lead and no empty blocks or lines.
+    [Fact]
+    public void HoverCardsAreFilledIn()
+    {
+        Assert.All(PatchCatalog.All.Where(p => !p.Hidden), p =>
+        {
+            Assert.InRange(p.Description.Length, 1, 160);
+            Assert.All(p.DetailList, d =>
+            {
+                Assert.NotEmpty(d.Lines);
+                Assert.All(d.Lines, line => Assert.False(string.IsNullOrWhiteSpace(line)));
+            });
+        });
+    }
 }

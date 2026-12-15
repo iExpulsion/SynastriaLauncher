@@ -5,7 +5,7 @@
 
 struct Site;
 
-// Macro flags, part of Ground Target Macros: an addon sets numbered flags with SetMacroFlag(n, on) (ClearMacroFlags()
+// Macro flags, part of the Extended Macro API patch (id GroundTargets): an addon sets numbered flags with SetMacroFlag(n, on) (ClearMacroFlags()
 // turns them all off) and a macro line tests them with [flag:n], [flag:1/2] for either, or [noflag:n]. An addon can
 // then skip a line without clearing the target, which is how one-button rotation addons skip lines in a plain macro.
 // Flags can do no more than that: during combat lockdown with no target, where a cleared target skips nothing, every

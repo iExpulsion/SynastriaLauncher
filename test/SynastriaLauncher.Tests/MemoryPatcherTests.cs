@@ -205,7 +205,7 @@ public sealed class MemoryPatcherTests
         Assert.Empty(outside);
     }
 
-    // Ground Target Macros, which exists only in memory, changes just the 9-byte prologue of Script_CastSpellByName
+    // The Extended Macro API, which exists only in memory, changes just the 9-byte prologue of Script_CastSpellByName
     // (a jump to the DLL), never its Lua registration entry, and for macro flags the two condition table addresses,
     // the two name bounds and the call that registers the macro functions, with or without the DLL Loader's patch
     // section.
