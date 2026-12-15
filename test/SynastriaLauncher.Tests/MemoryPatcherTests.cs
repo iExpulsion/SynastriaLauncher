@@ -206,11 +206,13 @@ public sealed class MemoryPatcherTests
     }
 
     // Ground Target Macros, which exists only in memory, changes just the 9-byte prologue of Script_CastSpellByName
-    // (a jump to the DLL), never its Lua registration entry, with or without the DLL Loader's patch section.
+    // (a jump to the DLL), never its Lua registration entry, and for macro flags the two condition table addresses,
+    // the two name bounds and the call that registers the macro functions, with or without the DLL Loader's patch
+    // section.
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void GroundTargetsChangesOnlyItsEntry(bool withSection)
+    public void GroundTargetsChangesOnlyItsSites(bool withSection)
     {
         var original = TestExe.OriginalBytes();
         var host = TestExe.PatcherHost();
@@ -221,11 +223,21 @@ public sealed class MemoryPatcherTests
 
         Assert.Equal(PatcherOutcome.Applied, run.Patches[PatchIds.GroundTargets].Outcome);
         var mapped = TestExe.MapImage(baseExe);
-        var entry = Bytes.FindAll(mapped, Bytes.FromHex("55 8B EC 81 EC D0 02 00 00 56 8B 75 08 6A 01 56 E8 3B DC 30 00")).Single();
+        int At(string hex) => Bytes.FindAll(mapped, Bytes.FromHex(hex)).Single();
+        var entry = At("55 8B EC 81 EC D0 02 00 00 56 8B 75 08 6A 01 56 E8 3B DC 30 00");
+        var names = At("8B 14 B5 D8 14 AD 00 8A 0A 84 C9 8B C7") + 3;
+        var loop = At("83 C6 01 83 FE 21 7C C9") + 5;
+        var notFound = At("83 FE 21 75 46 8B 45 F8") + 2;
+        var handlers = At("8B 04 85 60 15 AD 00 03 F3 8D 4E 04") + 3;
+        var register = At("E8 55 2B 05 00 E8 40 74 0E 00") + 1;
+        bool InSite(int i) => (i >= entry && i <= entry + 8) || (i >= names && i < names + 4) || i == loop
+            || i == notFound || (i >= handlers && i < handlers + 4) || (i >= register && i < register + 4);
         var changed = Enumerable.Range(0, mapped.Length).Where(i => mapped[i] != image[i]).ToList();
         Assert.NotEmpty(changed);
-        Assert.All(changed, i => Assert.InRange(i, entry, entry + 8));
+        Assert.All(changed, i => Assert.True(InSite(i), $"byte {i:X} changed"));
         Assert.Equal(0xE9, image[entry]);
+        Assert.Equal(0x22, image[loop]);
+        Assert.Equal(0x22, image[notFound]);
     }
 
     // Interact Key, which exists only in memory, changes just the 7-byte prologue of Script_InteractUnit (a jump to the

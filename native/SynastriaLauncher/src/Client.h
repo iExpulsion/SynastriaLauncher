@@ -206,4 +206,16 @@ namespace Client
     constexpr uint32_t EventFlags = 0x20;                  // bit 0 set: suppressed; zero: no frame listens
     constexpr uintptr_t EventDepth = 0xD413A0;             // events being dispatched
     constexpr uintptr_t EventKeepTaint = 0xD413A4;         // nonzero: dispatch keeps the current taint
+
+    // Macro option conditions ([combat], [mod:shift], ...). The parser looks a condition's name up in a table of
+    // names, keeps its index, and calls the handler at that index in a second table each time the macro runs:
+    // int handler(context, arguments), arguments being the condition's record after its index (see MacroFlags.h).
+    constexpr uintptr_t ConditionNames = 0xAD14D8;         // const char*[33], "" first, then "combat", "exists", ...
+    constexpr uintptr_t ConditionHandlers = 0xAD1560;      // int (__cdecl*[33])(void* context, void* arguments)
+    constexpr uint32_t ConditionCount = 33;
+    constexpr uintptr_t RegisterMacroFunctions = 0x564C90; // void (): the secure command and macro functions, on every UI load
+    constexpr uint32_t SimpleTopUnlocked = 0x124C;         // zero during combat lockdown (what InCombatLockdown reads)
+    constexpr uintptr_t LuaIsNumber = 0x84DF20;            // int lua_isnumber(lua_State*, int)
+    constexpr uintptr_t LuaToNumber = 0x84E030;            // double lua_tonumber(lua_State*, int)
+    constexpr uintptr_t LuaToBoolean = 0x84E0B0;           // int lua_toboolean(lua_State*, int)
 }

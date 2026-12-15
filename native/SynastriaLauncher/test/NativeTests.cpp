@@ -16,6 +16,7 @@
 #include "../src/GraphicsLimits.h"
 #include "../src/HdPortraits.h"
 #include "../src/ImageFile.h"
+#include "../src/MacroFlags.h"
 #include "../src/NameplateSort.h"
 #include "../src/NameplateStack.h"
 #include "../src/NameplateUnits.h"
@@ -260,6 +261,7 @@ namespace
         uint8_t* initializeEvents = originalAt("NameplateUnits/InitializeEvents", 10);
         uint8_t* runOnUpdates = originalAt("NameplateUnits/RunOnUpdates", 6);
         uint8_t* registerUnits = originalAt("PlayerPosition/RegisterUnitFunctions", 0);
+        uint8_t* registerMacros = originalAt("GroundTargets/RegisterMacroFunctions", 0);
 
         PatchConfig config;
         for (const Patch& patch : Patches())
@@ -327,6 +329,7 @@ namespace
             { "NameplateUnits/InitializeEvents", 10, reinterpret_cast<const void*>(&NameplateInitializeEvents) },
             { "NameplateUnits/RunOnUpdates", 6, reinterpret_cast<const void*>(&NameplateFlushThenRunOnUpdates) },
             { "PlayerPosition/RegisterUnitFunctions", 0, reinterpret_cast<const void*>(&PlayerPositionRegisterFunctions) },
+            { "GroundTargets/RegisterMacroFunctions", 0, reinterpret_cast<const void*>(&MacroFlagsRegisterFunctions) },
         };
         for (const Expected& site : expected)
         {
@@ -350,6 +353,22 @@ namespace
             && g_castSpellByName == reinterpret_cast<void*>(&GroundOriginalCastSpellByName)
             && g_castSpellByNameResume == entry + 9,
             "Ground Targets: CastSpellByName's entry jumps to the wrapper, which resumes the client's function after its prologue");
+        // Macro flags: the name lookup and the evaluator read the DLL's copies of the client's condition tables, each
+        // with [flag] as entry 33, both name bounds allow it, and the macro functions are registered after the client's.
+        auto clientAt = [&](uintptr_t address) { return image != nullptr ? image + (address - 0x400000) : nullptr; };
+        auto operand = [&](const char* key, size_t offset) { return at[key] != nullptr ? Read32(at[key] + offset) : 0u; };
+        bool namesCopied = image != nullptr
+            && memcmp(g_conditionNames, clientAt(Client::ConditionNames), Client::ConditionCount * 4) == 0
+            && reinterpret_cast<uintptr_t>(g_conditionNames[1]) == 0x9FF820
+            && strcmp(g_conditionNames[Client::ConditionCount], "flag") == 0 && g_conditionNames[Client::ConditionCount + 1] == nullptr;
+        Check(operand("GroundTargets/ConditionNameTable", 3) == reinterpret_cast<uintptr_t>(g_conditionNames) && namesCopied,
+            "Macro Flags: the name lookup reads the client's 33 names plus flag");
+        bool handlersCopied = image != nullptr
+            && memcmp(g_conditionHandlers, clientAt(Client::ConditionHandlers), Client::ConditionCount * 4) == 0
+            && reinterpret_cast<uintptr_t>(g_conditionHandlers[1]) == 0x5EF710
+            && g_conditionHandlers[Client::ConditionCount] == reinterpret_cast<void*>(&MacroFlagCondition);
+        Check(operand("GroundTargets/ConditionHandlerTable", 3) == reinterpret_cast<uintptr_t>(g_conditionHandlers) && handlersCopied,
+            "Macro Flags: the evaluator calls the client's 33 handlers plus the flag handler");
         uint8_t* interact = at["InteractKey/InteractUnitEntry"];
         Check(interact != nullptr && interact[0] == 0xE9
             && interact + 5 + static_cast<int32_t>(Read32(interact + 1)) == reinterpret_cast<uint8_t*>(&InteractKeyInteractUnit)
@@ -374,6 +393,12 @@ namespace
             "Nameplate Units hands on to the frames' OnUpdate run");
         Check(registerUnits != nullptr && clientAddress(registerUnits) == Client::RegisterUnitFunctions && g_registerUnitFunctions == registerUnits,
             "Exact Position hands on to the client's unit function registration");
+        uint8_t* loop = at["GroundTargets/ConditionNameLoop"];
+        uint8_t* notFound = at["GroundTargets/ConditionNotFound"];
+        Check(loop != nullptr && clientAddress(loop) == 0x5F00D1 && loop[5] == 0x22 && notFound != nullptr
+            && clientAddress(notFound) == 0x5F00E0 && notFound[2] == 0x22, "Macro Flags: both name bounds allow 34 entries");
+        Check(registerMacros != nullptr && clientAddress(registerMacros) == Client::RegisterMacroFunctions
+            && g_registerMacroFunctions == registerMacros, "Macro Flags hands on to the client's macro function registration");
         uint8_t* distance = at["NameplateDistance/SquaredDistance"];
         float squared = 0;
         if (distance != nullptr)
@@ -436,6 +461,7 @@ int main(int argc, char** argv)
     InteractTests();
     CameraTests();
     PlayerPositionTests();
+    MacroFlagTests();
     AutoLoginTests();
     if (argc > 1)
     {

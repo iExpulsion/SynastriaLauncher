@@ -1,6 +1,7 @@
 #include <cstring>
 #include "Client.h"
 #include "GroundTargets.h"
+#include "MacroFlags.h"
 #include "Patch.h"
 
 void* g_castSpellByName = nullptr;
@@ -215,12 +216,18 @@ extern "C" int __cdecl GroundTargetCastSpellByName(void* L)
 
 Patch GroundTargetsPatch()
 {
+    std::vector<Site> sites
+    {
+        Code("CastSpellByNameEntry", Hex("55 8B EC 81 EC D0 02 00 00 56 8B 75 08 6A 01 56 E8 3B DC 30 00"), DetourEntry),
+    };
+    for (const Site& site : MacroFlagSites())
+    {
+        sites.push_back(site);
+    }
     return Patch
     {
         "GroundTargets",
-        {
-            Code("CastSpellByNameEntry", Hex("55 8B EC 81 EC D0 02 00 00 56 8B 75 08 6A 01 56 E8 3B DC 30 00"), DetourEntry),
-        },
-        [](const PatchConfig&) { g_castSpellByName = nullptr; g_castSpellByNameResume = nullptr; },
+        sites,
+        [](const PatchConfig&) { g_castSpellByName = nullptr; g_castSpellByNameResume = nullptr; g_registerMacroFunctions = nullptr; },
     };
 }

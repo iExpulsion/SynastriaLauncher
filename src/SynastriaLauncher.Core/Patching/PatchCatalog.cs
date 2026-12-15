@@ -332,7 +332,8 @@ public static class PatchCatalog
             "Macros can drop ground spells at your cursor, on yourself or on your target",
             "Adds [@cursor], [@playerlocation] and [@targetlocation] (or the short [@cur], [@ploc] and [@tloc]) to /cast "
                 + "macros for spells you place on the ground, like Flamestrike, Flare or Death and Decay: no targeting circle, "
-                + "and the game's usual range and placement rules apply. Only works with patches loaded in memory.",
+                + "and the game's usual range and placement rules apply. Also lets rotation addons skip macro lines with "
+                + "[flag:n] instead of clearing your target. Only works with patches loaded in memory.",
             true, [], [], MemoryOnly: true),
         new(PatchIds.PlayerPosition, "Exact Position for Addons", PatchGroup.QualityOfLife,
             "Navigation addons know which floor you're on",

@@ -54,6 +54,10 @@ Builder JumpTo(size_t at, const void* target, size_t nops = 0);
 Builder PushAddress(size_t at, const void* target, void** original);
 Builder WriteBytes(size_t offset, std::function<Bytes()> bytes);
 
+// Where a client address lies in the image being patched, for builders that read the client's own data: the game
+// itself in the DLL, a copy mapped elsewhere in the tests.
+uint8_t* ClientAt(uintptr_t address);
+
 // Patch definitions, one per file.
 Patch InterfaceEditPatch();
 Patch NoAutoAfkPatch();

@@ -11,6 +11,9 @@
 
 namespace
 {
+    constexpr uintptr_t ClientImageBase = 0x400000;
+    uint8_t* s_patchedBase = reinterpret_cast<uint8_t*>(ClientImageBase);
+
     struct Region
     {
         uint8_t* start;
@@ -204,8 +207,14 @@ PatchConfig ReadConfig(const std::string& iniPath)
     return config;
 }
 
+uint8_t* ClientAt(uintptr_t address)
+{
+    return s_patchedBase + (address - ClientImageBase);
+}
+
 std::vector<PatchReport> ApplyPatches(uint8_t* base, const PatchConfig& config)
 {
+    s_patchedBase = base;
     Image image(base);
     std::vector<PatchReport> reports;
     for (const Patch& patch : Patches())
@@ -225,6 +234,7 @@ std::vector<PatchReport> ApplyPatches(uint8_t* base, const PatchConfig& config)
 
 PatchReport ApplyPatch(uint8_t* base, const Patch& patch, const PatchConfig& config)
 {
+    s_patchedBase = base;
     return Apply(Image(base), patch, config);
 }
 

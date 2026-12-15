@@ -10,4 +10,5 @@ void CursorTests();
 void InteractTests();
 void CameraTests();
 void PlayerPositionTests();
+void MacroFlagTests();
 void AutoLoginTests();
