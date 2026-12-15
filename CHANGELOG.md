@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.0.19
+
+### Patches
+
+- **Extended Macro API:** Ground Target Macros has a new name, since it now does more. Rotation addons can skip macro
+  lines with `[flag:n]` instead of clearing your target, so presses no longer flicker your target or restart your
+  auto attack. Your ground target macros work as before, and the patch stays on if you had it on.
+- **Patch Details:** Hover anywhere on a patch to see what it does, with examples where they help, such as macros for
+  Interact Key and the Extended Macro API. Every description is shorter and easier to scan.
+- **Nameplate Unit Tokens:** Now shows a warning not to use it together with AwesomeWotLK.
+
+### Addons
+
+- **Addon Folder:** A new button at the top of Addons opens your `Interface\AddOns` folder.
+- **What's New:** Hover an addon's Update button to see the release notes for everything the update brings. Its …
+  menu also has Release Notes, which opens all of them on GitHub.
+
+### Project Reforged
+
+- **What's New:** Hover a part's Update Available label to see its patch notes from Project Reforged. A new Patch Notes
+  button beside Website opens their full changelog.
+
+### Launcher
+
+- **What's New:** Hover the launcher's update button to see what the new version brings before you update.
+- **Tooltips:** Every hint in the launcher now shows on a clearer card.
+
 ## 1.0.18
 
 ### Patches
