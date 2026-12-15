@@ -8,6 +8,13 @@
       <!-- Header -->
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+          <Button Command="{Binding OpenAddOnsFolderCommand}" IsVisible="{Binding HasGame}"
+                  ToolTip.Tip="Opens Interface\AddOns in your game folder">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <PathIcon Data="{StaticResource IconFolder}" Width="15" Height="15" />
+              <TextBlock Text="Addon Folder" />
+            </StackPanel>
+          </Button>
           <Button Command="{Binding CheckAllCommand}" IsEnabled="{Binding CanCheck}">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <PathIcon Data="{StaticResource IconRefresh}" Width="15" Height="15" Classes.spin="{Binding IsChecking}" />

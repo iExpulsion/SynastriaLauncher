@@ -216,6 +216,16 @@ public sealed partial class AddonsViewModel(MainViewModel main) : ObservableObje
 
     private string? AddOnsPath => main.GameFolder is null ? null : GameFolder.AddOnsPath(main.GameFolder);
 
+    [RelayCommand]
+    private void OpenAddOnsFolder()
+    {
+        if (AddOnsPath is { } path)
+        {
+            Directory.CreateDirectory(path);
+            GameProcess.OpenUrl(path);
+        }
+    }
+
     private AddonItemViewModel? Find(string id) => Items.FirstOrDefault(i => LauncherData.SameRepo(i.Id, id));
 
     private AddonState? StateOf(string id) => Find(id)?.State;
