@@ -296,7 +296,8 @@
       <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="Background" Value="{StaticResource NeutralSoft}" />
     </Style>
-    <Style Selector="Border.pill TextBlock">
+    <!-- Child selectors only: a descendant selector also styles the text of the pill's tooltip -->
+    <Style Selector="Border.pill > TextBlock, Border.pill > StackPanel > TextBlock">
       <Setter Property="FontSize" Value="11.5" />
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="Foreground" Value="{StaticResource Muted}" />
@@ -304,25 +305,25 @@
     <Style Selector="Border.pill.accent">
       <Setter Property="Background" Value="{StaticResource AmberSoft}" />
     </Style>
-    <Style Selector="Border.pill.accent TextBlock">
+    <Style Selector="Border.pill.accent > TextBlock, Border.pill.accent > StackPanel > TextBlock">
       <Setter Property="Foreground" Value="{StaticResource Amber}" />
     </Style>
     <Style Selector="Border.pill.good">
       <Setter Property="Background" Value="{StaticResource GoodSoft}" />
     </Style>
-    <Style Selector="Border.pill.good TextBlock">
+    <Style Selector="Border.pill.good > TextBlock, Border.pill.good > StackPanel > TextBlock">
       <Setter Property="Foreground" Value="{StaticResource Good}" />
     </Style>
     <Style Selector="Border.pill.info">
       <Setter Property="Background" Value="{StaticResource InfoSoft}" />
     </Style>
-    <Style Selector="Border.pill.info TextBlock">
+    <Style Selector="Border.pill.info > TextBlock, Border.pill.info > StackPanel > TextBlock">
       <Setter Property="Foreground" Value="{StaticResource Info}" />
     </Style>
     <Style Selector="Border.pill.bad">
       <Setter Property="Background" Value="{StaticResource BadSoft}" />
     </Style>
-    <Style Selector="Border.pill.bad TextBlock">
+    <Style Selector="Border.pill.bad > TextBlock, Border.pill.bad > StackPanel > TextBlock">
       <Setter Property="Foreground" Value="{StaticResource Bad}" />
     </Style>
 
@@ -436,7 +437,7 @@
       <Setter Property="Padding" Value="6,0" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
-    <Style Selector="Border.badge TextBlock">
+    <Style Selector="Border.badge > TextBlock">
       <Setter Property="FontSize" Value="11" />
       <Setter Property="FontWeight" Value="Bold" />
       <Setter Property="Foreground" Value="{StaticResource OnGold}" />
