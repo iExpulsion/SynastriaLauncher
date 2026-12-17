@@ -142,7 +142,7 @@
                                       IsVisible="{Binding HasFix}" ToolTip.Tip="{Binding FixTip}">
                                 <TextBlock Text="{Binding FixLabel}" />
                               </Border>
-                              <Border Classes="pill accent" IsVisible="{Binding HasChange}">
+                              <Border Classes="pill accent" IsVisible="{Binding HasChange}" ToolTip.Tip="{Binding ChangeTip}">
                                 <TextBlock Text="{Binding ChangeLabel}" />
                               </Border>
                               <Border Classes="pill" Classes.good="{Binding IsGood}" Classes.accent="{Binding IsAccent}" Classes.info="{Binding IsInfo}"

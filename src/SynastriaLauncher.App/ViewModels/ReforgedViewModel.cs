@@ -41,8 +41,15 @@ public sealed partial class ReforgedPartViewModel(ReforgedPart part, ReforgedVie
     [ObservableProperty]
     public partial string ChangeLabel { get; set; } = "";
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ChangeTip))]
+    public partial bool Updates { get; set; }
+
     public bool HasChange => ChangeLabel.Length > 0;
     public bool CanChange => true;
+
+    // The change pill hides the state pill, so an update planned for an outdated part shows its patch notes there.
+    public object? ChangeTip => Updates ? WhatsNew : null;
 
     // A linked part's file is shared with other clients, so switching it to the other variant is left to its folder.
     public string VariantHint => Status is { Linked: true } ? "Linked to a shared folder: switching changes the shared copy, so every client using it switches too" : "";
@@ -371,6 +378,7 @@ public sealed partial class ReforgedViewModel(MainViewModel main) : ObservableOb
                     : downloads.Count > 0 ? "Will Update"
                     : unparks ? "Will Switch On"
                     : "";
+                row.Updates = !parks && downloads.Count > 0 && row.Status?.State == ReforgedPartState.UpdateAvailable;
                 row.Refresh();
             }
             var on = plan.Unparks.Count + plan.Links.Count;
