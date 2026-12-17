@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.20
+
+### Project Reforged
+
+- **What's New:** A part's patch notes now also show on its Will Update and Will Update Shared Copy labels, which
+  take the place of Update Available once the update is waiting to be applied. Before, they showed nothing.
+
+### Launcher
+
+- **Tooltips:** The hints on the update count badges in the menu and on the status labels are readable again. They
+  took the label's colors, so the badges' hints came out dark on dark.
+
 ## 1.0.19
 
 ### Patches
