@@ -1,5 +1,7 @@
 # Synastria Launcher
 
+![Synastria Launcher: patches, addons and mods in one window](docs/images/promo.svg)
+
 An unofficial launcher for Synastria WoW. It improves the game client with patches, keeps your addons up to date,
 installs optional mods, and handles Project Reforged and WoW Dungeon Maps, all from one window. It's made by players,
 not by Synastria's team.
