@@ -256,6 +256,10 @@ then delete the exe and that folder.
 Problems with the launcher go to this project's [issues](https://github.com/iExpulsion/SynastriaLauncher/issues).
 Problems with an addon, mod, Project Reforged or WoW Dungeon Maps go to their authors.
 
+## Support
+
+Synastria Launcher is free. If it saves you time, you can [sponsor its development](https://github.com/sponsors/iExpulsion).
+
 ## Credits
 
 - The Graphics Limits, No Zoom Transparency and HD Portraits patches are ported from St0ny's AIO WoW EXE Patcher.
