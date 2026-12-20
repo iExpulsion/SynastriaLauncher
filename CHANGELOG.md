@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.21
+
+### Mods
+
+- **Luxvelum Settings:** Luxvelum's card now has a settings dropdown like DXVK's: Mod Defaults is the settings file
+  from Luxvelum's latest release, and Custom means you've changed yours. If you installed Luxvelum a while ago, your
+  settings file is from an older release and shows as Custom: pick Mod Defaults to get the current one (your old
+  file is kept as a backup). Updating Luxvelum now brings the new release's settings too, unless you've changed
+  yours.
+
 ## 1.0.20
 
 ### Project Reforged
