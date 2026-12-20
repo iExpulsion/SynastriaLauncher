@@ -115,13 +115,15 @@ public static class ModInstaller
 
     // Downloads each source once, checks pinned hashes before writing anything, then writes the files. Returns the
     // record to save, with every written file's hash. A mod that follows its author's releases takes replaced files
-    // too, since an author can upload new ones under the same tag.
+    // too, since an author can upload new ones under the same tag, and replaces a settings file the player never
+    // changed from the installed release's own.
     public static async Task<ModRecord> InstallAsync(GitHubKeyless github, ModDefinition mod, string gameFolder,
-        string dllFolder, CancellationToken cancel = default)
+        string dllFolder, CancellationToken cancel = default, string? installedVersion = null)
     {
         var temp = Directory.CreateTempSubdirectory("launcher-mod-").FullName;
         try
         {
+            var untouched = Untouched(mod, installedVersion, gameFolder, dllFolder);
             var downloads = new Dictionary<string, string>();
             var firstPresets = mod.Files.Select(f => f.Presets is [{ IsDownloaded: true } first, ..] ? first.Url : null);
             foreach (var url in mod.Files.Select(f => f.Url).Concat(firstPresets).OfType<string>().Distinct())
@@ -159,7 +161,7 @@ public static class ModInstaller
             {
                 var target = ResolvePath(gameFolder, dllFolder, file.Path);
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                if (!file.Config || !File.Exists(target))
+                if (!file.Config || !File.Exists(target) || untouched.Contains(file.Path))
                 {
                     await File.WriteAllBytesAsync(target, bytes, cancel);
                 }
@@ -175,6 +177,15 @@ public static class ModInstaller
             SafePaths.DeleteTemp(temp);
         }
     }
+
+    // Settings files that still match the installed release's copy of their first preset.
+    private static HashSet<string> Untouched(ModDefinition mod, string? installedVersion, string gameFolder, string dllFolder) =>
+        mod.FollowLatest && installedVersion is not null && installedVersion != mod.Version
+            ? ModReleases.At(mod, installedVersion).Files
+                .Where(f => f.Config && f.Presets is [{ IsDownloaded: true } first, ..]
+                    && ModPresets.Detect(f, gameFolder, dllFolder).Current == first)
+                .Select(f => f.Path).ToHashSet()
+            : [];
 
     private static byte[]? ReadSource(ModFile file, IReadOnlyDictionary<string, string> downloads)
     {

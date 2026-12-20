@@ -1,6 +1,6 @@
 {
-  "revision": 25,
-  "minLauncher": "0.1.0",
+  "revision": 26,
+  "minLauncher": "1.0.21",
   "mods": [
     {
       "id": "dxvk",
@@ -82,7 +82,12 @@
           "sha256": "6e09ad128d0d73c94231e76b4491a8bbac1a27fad9c1aaa54c846f04ad72d99c" },
         { "path": "{dlls}/zones.ini", "url": "https://github.com/Stormhand-dev/Luxvelum/releases/download/v1.4.2/Luxvelum-Win32.zip", "entry": "zones.ini",
           "sha256": "63c8713a9cae3363f5f94ba4ee8f64f06dba5b722512755118000c9fd601588f" },
-        { "path": "{dlls}/WTF/Luxvelum.ini", "config": true, "url": "https://github.com/Stormhand-dev/Luxvelum/releases/download/v1.4.2/Luxvelum.ini" }
+        {
+          "path": "{dlls}/WTF/Luxvelum.ini", "config": true,
+          "presets": [
+            { "id": "default", "name": "Mod Defaults", "description": "The settings file from Luxvelum's latest release. Updates bring the new release's file unless you've changed yours.", "url": "https://github.com/Stormhand-dev/Luxvelum/releases/download/v1.4.2/Luxvelum.ini" }
+          ]
+        }
       ]
     },
     {

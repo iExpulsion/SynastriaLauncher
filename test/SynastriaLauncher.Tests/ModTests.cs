@@ -50,7 +50,8 @@ public sealed class ModTests : IDisposable
             f => Assert.True(f.Url is not null || f.Content is not null || f.Bundled is not null || f.Presets is { Count: > 0 }));
         Assert.Equal(manifest.Mods.Count, manifest.Mods.Select(m => m.Id).Distinct().Count());
         Assert.Empty(manifest.Problems());
-        Assert.True(LiveList.Supports(manifest, new Version(0, 1, 0)));
+        // 1.0.21 is the first launcher that lets a mod following its author's releases have presets.
+        Assert.True(LiveList.Supports(manifest, new Version(1, 0, 21)));
     }
 
     // A published mods list with a file outside the game folder is refused.
@@ -200,14 +201,14 @@ public sealed class ModTests : IDisposable
         Assert.Equal("tuned=1", File.ReadAllText(Path.Combine(Game, "DLLs", "Lux.ini.bak")));
     }
 
-    // Luxvelum's settings file comes from its own release, with no presets to pick (Project Reforged uses the same file).
+    // Luxvelum's Mod Defaults is the settings file from its own release (Project Reforged uses the same file).
     [Fact]
     public void LuxvelumSettingsComeFromItsRelease()
     {
-        var mod = ModManifest.Embedded().Mods.Single(m => m.Id == "luxvelum");
-        var ini = mod.Files.Single(f => f.Config);
-        Assert.Null(ModPresets.PresetFile(mod));
-        Assert.StartsWith("https://github.com/Stormhand-dev/Luxvelum/releases/download/", ini.Url);
+        var file = ModPresets.PresetFile(ModManifest.Embedded().Mods.Single(m => m.Id == "luxvelum"))!;
+        var preset = Assert.Single(file.Presets!);
+        Assert.Equal("default", preset.Id);
+        Assert.StartsWith("https://github.com/Stormhand-dev/Luxvelum/releases/download/", preset.Url);
     }
 
     private static ModDefinition DxvkMod() => ModManifest.Embedded().Mods.Single(m => m.Id == "dxvk");
@@ -430,6 +431,10 @@ public sealed class ModTests : IDisposable
             {
                 response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(dll) };
             }
+            else if (hasDownload && url == $"https://github.com/{FollowedRepo}/releases/download/{tag}/Test.ini")
+            {
+                response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent($"stock={tag}") };
+            }
             return Task.FromResult(response);
         }
     }
@@ -437,6 +442,45 @@ public sealed class ModTests : IDisposable
     private static ModDefinition FollowedMod(string version = "v1") => new("test", "Test", "", null, null, null, version, [],
         [new ModFile("{dlls}/Test.dll", $"https://github.com/{FollowedRepo}/releases/download/{version}/Test.dll", Sha256: Sha("one"))],
         FollowLatest: true);
+
+    private static ModDefinition FollowedModWithSettings() => FollowedMod() with
+    {
+        Files = [.. FollowedMod().Files, new ModFile("{dlls}/Test.ini", Config: true, Presets: [
+            new ModPreset("default", "Mod Defaults", "", Url: $"https://github.com/{FollowedRepo}/releases/download/v1/Test.ini")])],
+    };
+
+    private string TestIni => Path.Combine(Game, "DLLs", "Test.ini");
+
+    // Updating to a new release replaces a settings file still matching the old release's, and reads as Mod Defaults.
+    [Fact]
+    public async Task UpdateReplacesUntouchedSettings()
+    {
+        using var v1 = new GitHubKeyless(new FakeReleases("v1", "one"));
+        var old = await ModReleases.LatestAsync(v1, FollowedModWithSettings(), null, TestContext.Current.CancellationToken);
+        var record = await ModInstaller.InstallAsync(v1, old, Game, "DLLs", TestContext.Current.CancellationToken);
+        Assert.Equal("stock=v1", File.ReadAllText(TestIni));
+        using var v2 = new GitHubKeyless(new FakeReleases("v2", "two"));
+        var latest = await ModReleases.LatestAsync(v2, FollowedModWithSettings(), record, TestContext.Current.CancellationToken);
+        Assert.EndsWith("/v2/Test.ini", latest.Files[1].Presets![0].Url);
+        await ModInstaller.InstallAsync(v2, latest, Game, "DLLs", TestContext.Current.CancellationToken, record.Version);
+        Assert.Equal("stock=v2", File.ReadAllText(TestIni));
+        Assert.Equal("default", ModPresets.Detect(ModPresets.PresetFile(latest)!, Game, "DLLs").Current?.Id);
+    }
+
+    // Updating keeps a settings file the player changed, which reads as custom against the new release's.
+    [Fact]
+    public async Task UpdateKeepsChangedSettings()
+    {
+        using var v1 = new GitHubKeyless(new FakeReleases("v1", "one"));
+        var old = await ModReleases.LatestAsync(v1, FollowedModWithSettings(), null, TestContext.Current.CancellationToken);
+        var record = await ModInstaller.InstallAsync(v1, old, Game, "DLLs", TestContext.Current.CancellationToken);
+        File.WriteAllText(TestIni, "tuned=1");
+        using var v2 = new GitHubKeyless(new FakeReleases("v2", "two"));
+        var latest = await ModReleases.LatestAsync(v2, FollowedModWithSettings(), record, TestContext.Current.CancellationToken);
+        await ModInstaller.InstallAsync(v2, latest, Game, "DLLs", TestContext.Current.CancellationToken, record.Version);
+        Assert.Equal("tuned=1", File.ReadAllText(TestIni));
+        Assert.True(ModPresets.Detect(ModPresets.PresetFile(latest)!, Game, "DLLs").IsCustom);
+    }
 
     // Lexara and Luxvelum follow their author's latest release; DXVK and the rest stay on the listed one.
     [Fact]
@@ -511,12 +555,15 @@ public sealed class ModTests : IDisposable
     }
 
     // A published list is refused when a mod that follows its author has a version that isn't its release's tag,
-    // downloads from elsewhere, or other versions to choose from.
+    // downloads from elsewhere (presets included), or other versions to choose from.
     [Fact]
     public void RefusesModsThatCannotFollow()
     {
         var mod = FollowedMod();
         Assert.Empty(new ModManifest(99, [mod]).Problems());
+        Assert.Empty(new ModManifest(99, [FollowedModWithSettings()]).Problems());
+        Assert.NotEmpty(new ModManifest(99, [mod with { Files = [.. mod.Files, new ModFile("x.ini", Config: true,
+            Presets: [new ModPreset("default", "Mod Defaults", "", Url: "https://example.com/x.ini")])] }]).Problems());
         Assert.NotEmpty(new ModManifest(99, [mod with { Version = "1" }]).Problems());
         Assert.NotEmpty(new ModManifest(99, [mod with { Files = [.. mod.Files, new ModFile("x.dll", "https://example.com/x.dll")] }]).Problems());
         Assert.NotEmpty(new ModManifest(99, [mod with { Versions = [new ModVersion("old", "Old", "", "0", mod.Files)] }]).Problems());

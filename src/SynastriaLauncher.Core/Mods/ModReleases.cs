@@ -12,10 +12,12 @@ public static partial class ModReleases
     [GeneratedRegex("^https://github\\.com/([^/]+/[^/]+)/releases/download/([^/]+)/([^/]+)$")]
     private static partial Regex ReleaseUrl();
 
-    // The repo all the mod's downloads come from; null unless they share one release, which is the mod's version.
+    // The repo all the mod's downloads come from, settings presets included; null unless they share one release,
+    // which is the mod's version.
     public static string? Repo(ModDefinition mod)
     {
-        var links = mod.Files.Where(f => f.Url is not null).Select(f => ReleaseUrl().Match(f.Url!)).ToList();
+        var links = mod.Files.SelectMany(f => (f.Presets ?? []).Select(p => p.Url).Append(f.Url)).OfType<string>()
+            .Select(u => ReleaseUrl().Match(u)).ToList();
         var repos = links.Select(l => l.Groups[1].Value).Distinct().ToList();
         return repos.Count == 1 && links.All(l => l.Success && Uri.UnescapeDataString(l.Groups[2].Value) == mod.Version)
             ? repos[0]
@@ -46,17 +48,27 @@ public static partial class ModReleases
         return result;
     }
 
+    // The mod as another of its author's releases ships it.
+    public static ModDefinition At(ModDefinition mod, string tag) =>
+        Repo(mod) is { } repo ? AtRelease(mod, repo, tag) : mod;
+
     // Pinned hashes belong to the pinned release only.
-    private static ModDefinition AtRelease(ModDefinition mod, string repo, string tag) =>
-        tag == mod.Version
+    private static ModDefinition AtRelease(ModDefinition mod, string repo, string tag)
+    {
+        string? Retag(string? url) => url is null
+            ? null
+            : $"https://github.com/{repo}/releases/download/{Uri.EscapeDataString(tag)}/{ReleaseUrl().Match(url).Groups[3].Value}";
+        return tag == mod.Version
             ? mod
             : mod with
             {
                 Version = tag,
-                Files = mod.Files.Select(f => f.Url is null ? f : f with
+                Files = mod.Files.Select(f => f with
                 {
-                    Url = $"https://github.com/{repo}/releases/download/{Uri.EscapeDataString(tag)}/{ReleaseUrl().Match(f.Url).Groups[3].Value}",
-                    Sha256 = null,
+                    Url = Retag(f.Url),
+                    Sha256 = f.Url is null ? f.Sha256 : null,
+                    Presets = f.Presets?.Select(p => p with { Url = Retag(p.Url) }).ToList(),
                 }).ToList(),
             };
+    }
 }

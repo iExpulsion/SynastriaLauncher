@@ -411,7 +411,8 @@ public sealed partial class ModsViewModel(MainViewModel main) : ObservableObject
                 {
                     item.ShowRelease(await ModReleases.LatestAsync(main.GitHub, item.Mod, null));
                 }
-                var record = await ModInstaller.InstallAsync(main.GitHub, item.Mod, game, DllFolderName());
+                var record = await ModInstaller.InstallAsync(main.GitHub, item.Mod, game, DllFolderName(),
+                    installedVersion: main.Data.Mods.GetValueOrDefault(item.Mod.Id)?.Version);
                 main.Data.Mods[item.Mod.Id] = record;
                 main.Data.Save();
             });

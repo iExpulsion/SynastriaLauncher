@@ -105,7 +105,7 @@ public sealed record ModManifest(
 
     // Every file stays inside the game folder, downloads are https, and ids are unique. Another version only replaces
     // files the mod has, so switching or uninstalling never leaves one behind. A mod that follows its author's latest
-    // release downloads everything from one release and has no other versions or presets.
+    // release downloads everything from one release, presets included, and has no other versions.
     public IReadOnlyList<string> Problems()
     {
         var problems = Mods.GroupBy(m => m.Id).Where(g => g.Count() > 1).Select(g => $"{g.Key} is listed twice").ToList();
@@ -116,7 +116,7 @@ public sealed record ModManifest(
             .Where(f => !m.Files.Any(own => own.Path == f.Path && !own.Config))
             .Select(f => $"{m.Id}: another version adds {f.Path}")));
         problems.AddRange(Mods.Where(m => m.FollowLatest
-                && (ModReleases.Repo(m) is null || m.Versions is { Count: > 0 } || m.Files.Any(f => f.Presets is { Count: > 0 })))
+                && (ModReleases.Repo(m) is null || m.Versions is { Count: > 0 }))
             .Select(m => $"{m.Id}: can't follow its author's latest release"));
         var urls = Mods.SelectMany(m => m.Files.Concat((m.Versions ?? []).SelectMany(v => v.Files))
             .SelectMany(f => (f.Presets ?? []).Select(p => p.Url).Append(f.Url))
