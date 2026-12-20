@@ -32,6 +32,47 @@ public static class ModPresets
         return bytes;
     }
 
+    // A preset's content within its file: a derived one is its base's with its settings changed (null until the base
+    // is fetched).
+    public static byte[]? Content(ModFile file, ModPreset preset) =>
+        preset.Base is null ? Content(preset)
+        : Content(Source(file, preset)) is { } bytes ? WithSettings(bytes, preset.Set ?? []) : null;
+
+    // Where a preset's content comes from: its base for a derived one.
+    public static ModPreset Source(ModFile file, ModPreset preset) =>
+        preset.Base is not null && file.Presets?.FirstOrDefault(p => p.Id == preset.Base) is { } source ? source : preset;
+
+    // Sets each key=value line, keeping the comments, order and line endings; a key the file lacks is added at its end.
+    private static byte[] WithSettings(byte[] bytes, IReadOnlyDictionary<string, string> settings)
+    {
+        var lines = System.Text.Encoding.UTF8.GetString(bytes).Split('\n').ToList();
+        var newline = lines.Count > 1 && lines[0].EndsWith('\r') ? "\r" : "";
+        var missing = new HashSet<string>(settings.Keys, StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var equals = lines[i].IndexOf('=');
+            var key = equals > 0 && !lines[i].TrimStart().StartsWith(';') ? lines[i][..equals].Trim() : null;
+            if (key is not null && settings.FirstOrDefault(s => s.Key.Equals(key, StringComparison.OrdinalIgnoreCase)) is { Key: not null } setting)
+            {
+                lines[i] = $"{key}={setting.Value}{(lines[i].EndsWith('\r') ? "\r" : "")}";
+                missing.Remove(key);
+            }
+        }
+        var added = settings.Where(s => missing.Contains(s.Key)).Select(s => $"{s.Key}={s.Value}{newline}").ToList();
+        if (added.Count > 0)
+        {
+            var end = lines[^1].Length == 0 ? lines.Count - 1 : lines.Count;
+            if (end == lines.Count)
+            {
+                lines[^1] += newline;
+                lines.Add("");
+                end = lines.Count - 1;
+            }
+            lines.InsertRange(end, added);
+        }
+        return System.Text.Encoding.UTF8.GetBytes(string.Join('\n', lines));
+    }
+
     private static string CachePath(ModPreset preset)
     {
         var key = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"{preset.Url}|{preset.Entry}"));
@@ -91,17 +132,17 @@ public static class ModPresets
         var text = exists ? Normalize(File.ReadAllBytes(path)) : null;
         var current = text is null
             ? file.Presets?.FirstOrDefault(p => p.IsNone)
-            : file.Presets?.FirstOrDefault(p => Content(p) is { } c && Normalize(c) == text);
+            : file.Presets?.FirstOrDefault(p => Content(file, p) is { } c && Normalize(c) == text);
         return new PresetState(file, current, exists);
     }
 
     public static void Apply(ModFile file, ModPreset preset, string gameFolder, string dllFolder)
     {
-        var content = Content(preset);
+        var content = Content(file, preset);
         var path = ConfigPath(file, gameFolder, dllFolder);
         if (content is null && !preset.IsNone)
         {
-            throw new InvalidDataException(preset.IsDownloaded
+            throw new InvalidDataException(Source(file, preset).IsDownloaded
                 ? $"The {preset.Name} preset couldn't be downloaded"
                 : $"The {preset.Name} preset isn't included in this launcher");
         }

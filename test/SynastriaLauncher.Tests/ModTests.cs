@@ -50,8 +50,8 @@ public sealed class ModTests : IDisposable
             f => Assert.True(f.Url is not null || f.Content is not null || f.Bundled is not null || f.Presets is { Count: > 0 }));
         Assert.Equal(manifest.Mods.Count, manifest.Mods.Select(m => m.Id).Distinct().Count());
         Assert.Empty(manifest.Problems());
-        // 1.0.21 is the first launcher that lets a mod following its author's releases have presets.
-        Assert.True(LiveList.Supports(manifest, new Version(1, 0, 21)));
+        // 1.0.22 is the first launcher that knows presets based on another preset.
+        Assert.True(LiveList.Supports(manifest, new Version(1, 0, 22)));
     }
 
     // A published mods list with a file outside the game folder is refused.
@@ -201,14 +201,48 @@ public sealed class ModTests : IDisposable
         Assert.Equal("tuned=1", File.ReadAllText(Path.Combine(Game, "DLLs", "Lux.ini.bak")));
     }
 
-    // Luxvelum's Mod Defaults is the settings file from its own release (Project Reforged uses the same file).
+    // Luxvelum's Mod Defaults is the settings file from its own release (Project Reforged uses the same file), and its
+    // other presets are made from it.
     [Fact]
     public void LuxvelumSettingsComeFromItsRelease()
     {
         var file = ModPresets.PresetFile(ModManifest.Embedded().Mods.Single(m => m.Id == "luxvelum"))!;
-        var preset = Assert.Single(file.Presets!);
-        Assert.Equal("default", preset.Id);
-        Assert.StartsWith("https://github.com/Stormhand-dev/Luxvelum/releases/download/", preset.Url);
+        Assert.Equal(["default", "stock-lighting", "water-only"], file.Presets!.Select(p => p.Id));
+        Assert.StartsWith("https://github.com/Stormhand-dev/Luxvelum/releases/download/", file.Presets![0].Url);
+        Assert.All(file.Presets!.Skip(1), p => Assert.Equal("default", p.Base));
+    }
+
+    private static ModFile DerivedPresetFile(string baseUrl) => new("{dlls}/Lux.ini", Config: true, Presets: [
+        new ModPreset("default", "Mod Defaults", "", Url: baseUrl),
+        new ModPreset("calm", "Calm", "", Base: "default", Set: new() { ["Fog"] = "0", ["water"] = "2", ["Added"] = "1" })]);
+
+    // A derived preset is its base with the listed keys set, keeping comments and line endings and adding missing
+    // keys at the end; once applied it reads as itself, and Mod Defaults again after switching back.
+    [Fact]
+    public async Task AppliesDerivedPreset()
+    {
+        var basePath = Path.Combine(_root, "base.ini");
+        File.WriteAllText(basePath, "; Fog density\r\n[Lux]\r\nFog=1\r\nWater=1\r\n");
+        var file = DerivedPresetFile(new Uri(basePath).AbsoluteUri);
+        var calm = Preset(file, "calm");
+        Assert.Null(ModPresets.Content(file, calm));
+        await ModPresets.FetchAsync(_github, ModPresets.Source(file, calm));
+        ModPresets.Apply(file, calm, Game, "DLLs");
+        Assert.Equal("; Fog density\r\n[Lux]\r\nFog=0\r\nWater=2\r\nAdded=1\r\n", File.ReadAllText(Path.Combine(Game, "DLLs", "Lux.ini")));
+        Assert.Equal("calm", ModPresets.Detect(file, Game, "DLLs").Current?.Id);
+        ModPresets.Apply(file, Preset(file, "default"), Game, "DLLs");
+        Assert.Equal("default", ModPresets.Detect(file, Game, "DLLs").Current?.Id);
+    }
+
+    // A published list is refused when a preset is based on one the file doesn't have.
+    [Fact]
+    public void RefusesDerivedPresetWithoutBase()
+    {
+        var file = DerivedPresetFile("https://example.com/base.ini");
+        var mod = new ModDefinition("lux", "Lux", "", null, null, null, "1", [], [file]);
+        Assert.Empty(new ModManifest(99, [mod]).Problems());
+        var orphan = file with { Presets = [file.Presets![1]] };
+        Assert.NotEmpty(new ModManifest(99, [mod with { Files = [orphan] }]).Problems());
     }
 
     private static ModDefinition DxvkMod() => ModManifest.Embedded().Mods.Single(m => m.Id == "dxvk");

@@ -362,7 +362,7 @@ public sealed partial class ModsViewModel(MainViewModel main) : ObservableObject
         var file = ModPresets.PresetFile(item.Mod)!;
         await main.RunGameWriteAsync($"change {item.Name}'s settings", async () =>
         {
-            await ModPresets.FetchAsync(main.GitHub, preset);
+            await ModPresets.FetchAsync(main.GitHub, ModPresets.Source(file, preset));
             ModPresets.Apply(file, preset, game, DllFolderName());
         });
         Refresh();

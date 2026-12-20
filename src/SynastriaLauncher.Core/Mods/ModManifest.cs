@@ -20,17 +20,20 @@ public sealed record ModFile(
     [property: JsonPropertyName("bundled")] string? Bundled = null);
 
 // A complete config file shipped inside the launcher (Mods/Presets/<file>); one downloaded from someone else's
-// site (url, or an archive entry with entry), kept in the preset cache; or neither, no config at all so the mod runs
-// on its own built-in defaults.
+// site (url, or an archive entry with entry), kept in the preset cache; another preset of the same file (base) with
+// some key=value settings changed (set), so it follows that one's updates; or none of these, no config at all so
+// the mod runs on its own built-in defaults.
 public sealed record ModPreset(
     [property: JsonPropertyName("id")] string Id,
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("description")] string Description,
     [property: JsonPropertyName("file")] string? File = null,
     [property: JsonPropertyName("url")] string? Url = null,
-    [property: JsonPropertyName("entry")] string? Entry = null)
+    [property: JsonPropertyName("entry")] string? Entry = null,
+    [property: JsonPropertyName("base")] string? Base = null,
+    [property: JsonPropertyName("set")] Dictionary<string, string>? Set = null)
 {
-    public bool IsNone => File is null && Url is null;
+    public bool IsNone => File is null && Url is null && Base is null;
     public bool IsDownloaded => File is null && Url is not null;
 }
 
@@ -118,6 +121,9 @@ public sealed record ModManifest(
         problems.AddRange(Mods.Where(m => m.FollowLatest
                 && (ModReleases.Repo(m) is null || m.Versions is { Count: > 0 }))
             .Select(m => $"{m.Id}: can't follow its author's latest release"));
+        problems.AddRange(Mods.SelectMany(m => m.Files).SelectMany(f => (f.Presets ?? [])
+            .Where(p => p.Base is not null && !(f.Presets ?? []).Any(b => b.Id == p.Base && b.Base is null && !b.IsNone))
+            .Select(p => $"{f.Path}: preset {p.Id} isn't based on another preset with a file")));
         var urls = Mods.SelectMany(m => m.Files.Concat((m.Versions ?? []).SelectMany(v => v.Files))
             .SelectMany(f => (f.Presets ?? []).Select(p => p.Url).Append(f.Url))
             .Where(u => u is not null).Select(u => (m.Id, Url: u!)));

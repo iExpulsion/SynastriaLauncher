@@ -1,6 +1,6 @@
 {
-  "revision": 26,
-  "minLauncher": "1.0.21",
+  "revision": 27,
+  "minLauncher": "1.0.22",
   "mods": [
     {
       "id": "dxvk",
@@ -85,7 +85,11 @@
         {
           "path": "{dlls}/WTF/Luxvelum.ini", "config": true,
           "presets": [
-            { "id": "default", "name": "Mod Defaults", "description": "The settings file from Luxvelum's latest release. Updates bring the new release's file unless you've changed yours.", "url": "https://github.com/Stormhand-dev/Luxvelum/releases/download/v1.4.2/Luxvelum.ini" }
+            { "id": "default", "name": "Mod Defaults", "description": "The settings file from Luxvelum's latest release. Updates bring the new release's file unless you've changed yours.", "url": "https://github.com/Stormhand-dev/Luxvelum/releases/download/v1.4.2/Luxvelum.ini" },
+            { "id": "stock-lighting", "name": "Stock Lighting", "description": "Mod Defaults with the game's own colors: no modern color curve and no added contrast, so dark places and the character screen aren't as dark.", "base": "default",
+              "set": { "ColorGrading": "0", "WorldContrast": "0.5", "ScreenBrightness": "0.5", "ScreenContrast": "0.5" } },
+            { "id": "water-only", "name": "Water Only", "description": "Only the modern water. Fog, light shafts, lamp glows, colors, grass and view distance stay as the game has them.", "base": "default",
+              "set": { "StockFog": "0", "Density": "0", "SunScatter": "0", "MoonScatter": "0", "GodRays": "0", "LocalLights": "0", "ColorGrading": "0", "WorldContrast": "0.5", "ScreenBrightness": "0.5", "ScreenContrast": "0.5", "GrassWind": "0", "GrassParting": "0", "FarClipMax": "0", "LightStay": "0" } }
           ]
         }
       ]
