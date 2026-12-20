@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.22
+
+### Mods
+
+- **Luxvelum Presets:** Luxvelum's settings dropdown has two new choices. Stock Lighting keeps its fog and water with
+  the game's own colors and contrast, so dark places and the character screen aren't as dark. Water Only keeps just
+  the modern water, with the game's own fog, lighting and view distance. Both follow Luxvelum's latest settings file
+  like Mod Defaults does.
+
 ## 1.0.21
 
 ### Mods
