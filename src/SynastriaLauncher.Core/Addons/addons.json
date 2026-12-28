@@ -1,5 +1,5 @@
 {
-  "revision": 11,
+  "revision": 12,
   "minLauncher": "1.0.14",
   "addons": [
     {
@@ -145,6 +145,13 @@
       "folders": ["SynastriaCompanion"],
       "toc": "SynastriaCompanion/SynastriaCompanion.toc",
       "description": "Cleaner replacements for Synastria's own windows, plus your friends' attunes."
+    },
+    {
+      "repo": "Jacknub/SynastriaGuide",
+      "name": "Op's Farming Compendium",
+      "folders": ["SynastriaGuide"],
+      "toc": "SynastriaGuide.toc",
+      "description": "An in-game journal of farming routes, quest checklists, gear and token rewards, and attunement reminders."
     },
     {
       "repo": "RedeemedRiku/LootPop",
