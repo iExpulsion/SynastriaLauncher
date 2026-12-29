@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.23
+
+### Addons
+
+- **Updates Keep Your Changes:** If you've edited an addon's files, updating it no longer replaces them. Files you
+  changed, added or deleted stay your way, the rest updates as usual, and the launcher tells you which ones it kept.
+- **Same File Changed:** When the new version may also change a file you edited, the launcher names it and asks before
+  replacing your copy. Skip This Update leaves the addon as it is.
+- **Previous Version:** Updating an addon you've changed always keeps the old version as a .bak folder. For a clean
+  copy without your changes, choose Reinstall in the addon's … menu.
+
 ## 1.0.22
 
 ### Mods
