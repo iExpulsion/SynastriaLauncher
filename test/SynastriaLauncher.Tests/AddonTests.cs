@@ -1,5 +1,6 @@
 // Covers the addon side without the network: Git ref parsing, version and status rules, .toc reading, folder
-// naming from .toc paths, installing from zips, repo parsing and saved launcher data.
+// naming from .toc paths, installing from zips, updates that keep the player's edits, repo parsing and saved launcher
+// data.
 
 using System.IO.Compression;
 using System.Text;
@@ -250,6 +251,167 @@ public sealed class AddonTests : IDisposable
         Assert.Empty(InstalledFiles.Changed(addOns, record with { Files = null }));
     }
 
+    private string AddOns => Path.Combine(_root, "AddOns");
+
+    private string Mine(string file) => Path.Combine(AddOns, "Foo", file);
+
+    private static readonly (string, string)[] FirstRelease =
+        [("Foo/Foo.toc", "## Version: 1"), ("Foo/Core.lua", "core 1"), ("Foo/Skin.lua", "skin 1"), ("Foo/Sub/Old.lua", "old 1")];
+
+    private InstallRecord InstallFirstRelease()
+    {
+        var folders = AddonInstaller.InstallFromArchive(MakeZip(FirstRelease), AddOns, false);
+        return new InstallRecord("v1", null, folders, DateTime.Now, InstalledFiles.Stamp(AddOns, folders));
+    }
+
+    private Task<AddonUpdate?> Update(InstallRecord? previous, Func<IReadOnlyList<string>, bool> replaceOverlaps,
+        params (string Path, string Text)[] files) =>
+        AddonInstaller.UpdateFromArchiveAsync(MakeZip(files), AddOns, false, previous, f => Task.FromResult(replaceOverlaps(f)));
+
+    private static bool NotAsked(IReadOnlyList<string> files) => throw new InvalidOperationException($"Asked about {string.Join(", ", files)}");
+
+    // Edits, additions and deletions the new version doesn't touch are kept without asking, its other files go in, and
+    // the old copy stays as .bak.
+    [Fact]
+    public async Task UpdateKeepsEditsTheReleaseLeavesAlone()
+    {
+        var record = InstallFirstRelease();
+        File.WriteAllText(Mine("Skin.lua"), "my skin fix");
+        File.WriteAllText(Mine("Mine.lua"), "my own file");
+        File.Delete(Mine(@"Sub\Old.lua"));
+        var update = await Update(record, NotAsked, ("Foo/Foo.toc", "## Version: 2"), ("Foo/Core.lua", "core two"),
+            ("Foo/Skin.lua", "skin 1"), ("Foo/Sub/Old.lua", "old 1"), ("Foo/New.lua", "new"));
+        Assert.Equal(["Mine.lua", "Old.lua", "Skin.lua"], update!.Kept.Select(Path.GetFileName).Order());
+        Assert.Equal("my skin fix", File.ReadAllText(Mine("Skin.lua")));
+        Assert.Equal("my own file", File.ReadAllText(Mine("Mine.lua")));
+        Assert.False(File.Exists(Mine(@"Sub\Old.lua")));
+        Assert.Equal("core two", File.ReadAllText(Mine("Core.lua")));
+        Assert.Equal("new", File.ReadAllText(Mine("New.lua")));
+        Assert.Equal("core 1", File.ReadAllText(Path.Combine(AddOns, "Foo.bak", "Core.lua")));
+    }
+
+    // Kept edits still count as edits after the update, so a second update keeps them too.
+    [Fact]
+    public async Task KeptEditsSurviveTheNextUpdate()
+    {
+        var record = InstallFirstRelease();
+        File.WriteAllText(Mine("Skin.lua"), "my skin fix");
+        foreach (var version in new[] { "2", "3" })
+        {
+            var update = await Update(record, NotAsked, ("Foo/Foo.toc", $"## Version: {version}"), ("Foo/Core.lua", $"core {version}"),
+                ("Foo/Skin.lua", "skin 1"));
+            record = new InstallRecord($"v{version}", null, update!.Folders, DateTime.Now, update.Files);
+            Assert.Equal([@"Foo\Skin.lua"], InstalledFiles.Changed(AddOns, record));
+            Assert.Equal("my skin fix", File.ReadAllText(Mine("Skin.lua")));
+        }
+    }
+
+    // Files changed on both sides are asked about, alone; saying yes takes the release's copies and keeps the other edits.
+    [Fact]
+    public async Task OverlapsAreReplacedOnlyWithAYes()
+    {
+        var record = InstallFirstRelease();
+        File.WriteAllText(Mine("Core.lua"), "my core fix");
+        File.WriteAllText(Mine("Skin.lua"), "my skin fix");
+        File.WriteAllText(Mine("New.lua"), "my new file");
+        File.WriteAllText(Mine(@"Sub\Old.lua"), "my old fix");
+        IReadOnlyList<string> asked = [];
+        var update = await Update(record, files => { asked = files; return true; }, ("Foo/Foo.toc", "## Version: 2"),
+            ("Foo/Core.lua", "core two"), ("Foo/Skin.lua", "skin 1"), ("Foo/New.lua", "their new file"));
+        Assert.Equal(["Core.lua", "New.lua", "Old.lua"], asked.Select(Path.GetFileName).Order());
+        Assert.Equal([@"Foo\Skin.lua"], update!.Kept);
+        Assert.Equal("core two", File.ReadAllText(Mine("Core.lua")));
+        Assert.Equal("their new file", File.ReadAllText(Mine("New.lua")));
+        Assert.False(File.Exists(Mine(@"Sub\Old.lua")));
+        Assert.Equal("my skin fix", File.ReadAllText(Mine("Skin.lua")));
+        Assert.Equal("my core fix", File.ReadAllText(Path.Combine(AddOns, "Foo.bak", "Core.lua")));
+    }
+
+    // Saying no to an overlap leaves the installed addon exactly as it was.
+    [Fact]
+    public async Task SkippedUpdateTouchesNothing()
+    {
+        var record = InstallFirstRelease();
+        File.WriteAllText(Mine("Core.lua"), "my core fix");
+        Assert.Null(await Update(record, _ => false, ("Foo/Foo.toc", "## Version: 2"), ("Foo/Core.lua", "core two")));
+        Assert.Equal("my core fix", File.ReadAllText(Mine("Core.lua")));
+        Assert.Equal("## Version: 1", File.ReadAllText(Mine("Foo.toc")));
+        Assert.True(File.Exists(Mine("Skin.lua")));
+        Assert.False(Directory.Exists(Path.Combine(AddOns, "Foo.bak")));
+    }
+
+    // An edit the new version makes too (the player's fix got merged) is no longer an edit.
+    [Fact]
+    public async Task MergedFixIsNoLongerAnEdit()
+    {
+        var record = InstallFirstRelease();
+        File.WriteAllText(Mine("Core.lua"), "the fix");
+        var update = await Update(record, NotAsked, ("Foo/Foo.toc", "## Version: 2"), ("Foo/Core.lua", "the fix"));
+        Assert.Empty(update!.Kept);
+        Assert.Empty(InstalledFiles.Changed(AddOns, new InstallRecord("v2", null, update.Folders, DateTime.Now, update.Files)));
+    }
+
+    // Installs recorded before hashes can't show what the release changed, so every edit is asked about.
+    [Fact]
+    public async Task EditsWithoutHashesAreAskedAbout()
+    {
+        var record = InstallFirstRelease();
+        record = record with { Files = record.Files!.ToDictionary(p => p.Key, p => p.Value with { Hash = null }) };
+        File.WriteAllText(Mine("Skin.lua"), "my skin fix");
+        IReadOnlyList<string> asked = [];
+        await Update(record, files => { asked = files; return false; }, FirstRelease);
+        Assert.Equal([@"Foo\Skin.lua"], asked);
+    }
+
+    // Without a previous record (a reinstall, or a copy installed by hand) everything is replaced, with no backup unless
+    // asked for.
+    [Fact]
+    public async Task NoRecordReplacesEverything()
+    {
+        InstallFirstRelease();
+        File.WriteAllText(Mine("Skin.lua"), "my skin fix");
+        var update = await Update(null, NotAsked, FirstRelease);
+        Assert.Empty(update!.Kept);
+        Assert.Equal("skin 1", File.ReadAllText(Mine("Skin.lua")));
+        Assert.False(Directory.Exists(Path.Combine(AddOns, "Foo.bak")));
+    }
+
+    // Edits in an addon whose .toc sits at the archive root, and in a folder the new version dropped, are left in place.
+    [Fact]
+    public async Task KeepsEditsWithRootTocAndDroppedFolder()
+    {
+        var folders = AddonInstaller.InstallFromArchive(MakeZip(("Foo/Foo.toc", "1"), ("Foo/Core.lua", "core 1"), ("Bar/Bar.toc", "1")), AddOns, false);
+        var record = new InstallRecord("v1", null, folders, DateTime.Now, InstalledFiles.Stamp(AddOns, folders));
+        File.WriteAllText(Mine("Core.lua"), "my core fix");
+        File.WriteAllText(Path.Combine(AddOns, "Bar", "Bar.toc"), "my bar");
+        var update = await Update(record, NotAsked, ("repo-2/Foo.toc", "2"), ("repo-2/Core.lua", "core 1"));
+        Assert.Equal([@"Foo\Core.lua"], update!.Kept);
+        Assert.Equal("my core fix", File.ReadAllText(Mine("Core.lua")));
+        Assert.Equal("my bar", File.ReadAllText(Path.Combine(AddOns, "Bar", "Bar.toc")));
+    }
+
+    // Set SYNASTRIA_TEST_EDITS to a folder holding old.zip, new.zip, a player's edited copy under edited\<Addon>, and
+    // kept.txt naming the files to keep: the update must match the new release except for those.
+    [Fact]
+    public async Task RealAddonUpdateKeepsOnlyTheEdits()
+    {
+        var sample = Environment.GetEnvironmentVariable("SYNASTRIA_TEST_EDITS");
+        Assert.SkipWhen(string.IsNullOrEmpty(sample), "Set SYNASTRIA_TEST_EDITS to a sample folder");
+        var folders = AddonInstaller.InstallFromArchive(Path.Combine(sample!, "old.zip"), AddOns, false);
+        var record = new InstallRecord("old", null, folders, DateTime.Now, InstalledFiles.Stamp(AddOns, folders));
+        var edited = Path.Combine(sample!, "edited");
+        foreach (var file in Directory.EnumerateFiles(edited, "*", SearchOption.AllDirectories))
+        {
+            File.Copy(file, Path.Combine(AddOns, Path.GetRelativePath(edited, file)), overwrite: true);
+        }
+        var update = await AddonInstaller.UpdateFromArchiveAsync(Path.Combine(sample!, "new.zip"), AddOns, false, record,
+            f => Task.FromResult(NotAsked(f)));
+        var kept = File.ReadAllLines(Path.Combine(sample!, "kept.txt")).Where(l => l.Length > 0).ToList();
+        Assert.Equal(kept, update!.Kept);
+        Assert.Equal(kept, InstalledFiles.Changed(AddOns, new InstallRecord("new", null, update.Folders, DateTime.Now, update.Files)));
+        Assert.All(kept, f => Assert.Equal(File.ReadAllBytes(Path.Combine(edited, f)), File.ReadAllBytes(Path.Combine(AddOns, f))));
+    }
+
     // A file with a new write time but the same contents (a restored backup, the same release copied over) isn't
     // reported; a same-size edit is, and records without hashes still go by write time.
     [Fact]
@@ -482,7 +644,7 @@ public sealed class AddonTests : IDisposable
         Assert.Equal(repo.Commit, fresh.HeadSha);
         Assert.Null(fresh.ReleaseTag);
 
-        var record = await AddonInstaller.InstallAsync(github, fresh, addOns, keepBackup: false);
+        var record = (await AddonInstaller.InstallAsync(github, fresh, addOns, false, null, f => Task.FromResult(NotAsked(f))))!.Value.Record;
         Assert.True(File.Exists(Path.Combine(addOns, "Pkg", "Pkg.toc")));
         Assert.Equal(repo.Commit, record.Sha);
         Assert.Equal(FakeZipRepo.ZipPath, record.Zip);

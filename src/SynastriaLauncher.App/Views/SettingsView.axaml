@@ -164,7 +164,7 @@
               <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding KeepAddonBackups}" VerticalAlignment="Center" />
               <StackPanel Spacing="4" Margin="0,0,12,0">
                 <TextBlock Classes="name" Text="Keep the Previous Version" />
-                <TextBlock Classes="muted" Text="When an addon updates, keep the old copy as a .bak folder in AddOns." />
+                <TextBlock Classes="muted" Text="When an addon updates, keep the old copy as a .bak folder in AddOns. Addons you've changed always keep one." />
               </StackPanel>
             </DockPanel>
           </Border>

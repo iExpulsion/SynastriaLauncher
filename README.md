@@ -149,8 +149,9 @@ list itself is kept up to date too, so new addons show up without a launcher upd
 - **Update All** updates everything at once. Press **Check for Updates** to look again.
 - **Releases first:** an addon whose author publishes releases updates when a new release is out. To try every new
   commit before it's released, choose **Use Latest Commits** in its **…** menu.
-- **Your changes are safe:** if you've edited an addon's files, the launcher asks before updating over them. To keep
-  your own version for good, choose **Hold Updates** in its **…** menu.
+- **Your changes are safe:** if you've edited an addon's files, updates keep them. When the new version changes the
+  same files, the launcher asks first. The version from before is kept as a `.bak` folder, and **Reinstall** in the
+  addon's **…** menu brings back a clean copy. To stay on your own version for good, choose **Hold Updates** there.
 - **Hide** addons you'll never want from the list, and fold away any section you don't need. Hide and Remove sit
   beside each installed addon; the rest are in its **…** menu.
 - **Reset Settings** in an addon's **…** menu starts it over with its defaults: its saved settings, on every account

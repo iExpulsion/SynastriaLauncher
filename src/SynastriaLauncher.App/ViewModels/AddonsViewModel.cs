@@ -66,9 +66,15 @@ public sealed partial class AddonItemViewModel(AddonSource source, AddonsViewMod
     public bool CanHold => State is AddonState.UpToDate or AddonState.UpdateAvailable or AddonState.Unknown || IsHeld;
     public bool CanUpdateAnyway => !IsBusy && HasUpdate && IsHeld;
 
-    public string EditsHint => Check?.ChangedFiles is { Count: > 0 } files
-        ? "Changed since the launcher installed it: " + string.Join(", ", files.Take(5).Select(Path.GetFileName))
-            + (files.Count > 5 ? $" and {files.Count - 5} more" : "") + ". Updating replaces them, so the launcher asks first."
+    public static string FileList(IReadOnlyList<string> files) =>
+        string.Join(", ", files.Take(5).Select(Path.GetFileName)) + (files.Count > 5 ? $" and {files.Count - 5} more" : "");
+
+    public string ChangedLine => Check?.ChangedFiles is { Count: > 0 } files
+        ? $"Changed since the launcher installed it: {FileList(files)}."
+        : "";
+
+    public string EditsHint => HasEdits
+        ? $"{ChangedLine} Updates keep your changes, and ask first if the new version changes the same files."
         : "";
 
     public string StateLabel => IsBusy ? "Installing"
@@ -373,21 +379,40 @@ public sealed partial class AddonsViewModel(MainViewModel main) : ObservableObje
         ? "The current copy is kept as a .bak folder."
         : "Turn on Keep the Previous Version in Settings first if you want a copy kept.";
 
-    // An addon the player has edited is never replaced without asking.
+    // An update keeps the player's changes. A reinstall is the way back to a clean copy, so it asks first.
     public async Task InstallAsync(AddonItemViewModel item)
     {
-        var go = !item.HasEdits || await main.Dialogs.ConfirmAsync($"Replace Your Changes to {item.Name}?",
-            $"{item.EditsHint}\n\n{BackupNote}", "Replace Them", "Keep Mine");
+        var go = item.HasUpdate || !item.HasEdits || await main.Dialogs.ConfirmAsync($"Replace Your Changes to {item.Name}?",
+            $"{item.ChangedLine} Reinstalling replaces them.\n\n{BackupNote}", "Replace Them", "Keep Mine");
         if (go)
         {
-            await DoInstallAsync(item);
+            await ShowKeptAsync([(item.Name, await DoInstallAsync(item))]);
         }
     }
 
-    // Required addons that aren't installed go in first. An addon already being installed (from Update All and a
-    // click, say) is left to that install.
-    private async Task DoInstallAsync(AddonItemViewModel item)
+    private async Task ShowKeptAsync(IEnumerable<(string Name, IReadOnlyList<string> Files)> updated)
     {
+        var kept = updated.Where(u => u.Files.Count > 0).ToList();
+        if (kept.Count > 0)
+        {
+            await main.Dialogs.AlertAsync("Updated with Your Changes",
+                string.Join("\n", kept.Select(k => $"{k.Name}: kept your {AddonItemViewModel.FileList(k.Files)}"))
+                + "\n\nIf something stops working, your changes may not fit the new version: Reinstall in the … menu gives you a "
+                + "clean copy. The version from before the update is kept as a .bak folder.");
+        }
+    }
+
+    private Task<bool> ReplaceOverlapsAsync(AddonItemViewModel item, IReadOnlyList<string> files) =>
+        main.Dialogs.ConfirmAsync($"Replace Some of Your Changes to {item.Name}?",
+            $"The new version may also change files you changed: {AddonItemViewModel.FileList(files)}.\n\nUpdating replaces your "
+            + "copies of these and keeps any other changes you made. The current version is kept as a .bak folder.",
+            "Update", "Skip This Update");
+
+    // Returns the changed files the install kept. Required addons that aren't installed go in first. An addon already
+    // being installed (from Update All and a click, say) is left to that install.
+    private async Task<IReadOnlyList<string>> DoInstallAsync(AddonItemViewModel item)
+    {
+        IReadOnlyList<string> kept = [];
         if (!item.IsBusy && item.Check is { } check)
         {
             item.IsBusy = true;
@@ -401,9 +426,15 @@ public sealed partial class AddonsViewModel(MainViewModel main) : ObservableObje
                         await DoInstallAsync(required);
                     }
                 }
-                var record = await AddonInstaller.InstallAsync(main.GitHub, check, AddOnsPath!, main.Data.KeepAddonBackups);
-                main.Data.RecordInstall(item.Id, record with { Name = item.Name }, _curated);
-                main.Data.Save();
+                var previous = item.HasUpdate ? main.Data.Installed.GetValueOrDefault(item.Id) : null;
+                var installed = await AddonInstaller.InstallAsync(main.GitHub, check, AddOnsPath!, main.Data.KeepAddonBackups, previous,
+                    files => ReplaceOverlapsAsync(item, files));
+                if (installed is { } done)
+                {
+                    main.Data.RecordInstall(item.Id, done.Record with { Name = item.Name }, _curated);
+                    main.Data.Save();
+                    kept = done.Kept;
+                }
             }
             catch (OperationCanceledException)
             {
@@ -420,29 +451,25 @@ public sealed partial class AddonsViewModel(MainViewModel main) : ObservableObje
             }
             await RecheckAsync(item);
         }
+        return kept;
     }
 
     // Not while an addon installs: a check rebuilds the list, which would offer the same install again.
     public bool CanCheck => !IsChecking && !Items.Any(i => i.IsBusy);
 
-    // Held addons are passed by; edited ones are asked about once, together. Each is looked at again when its turn
-    // comes, since a click may have updated it meanwhile.
+    // Held addons are passed by. Each is looked at again when its turn comes, since a click may have updated it meanwhile.
     [RelayCommand]
     private async Task UpdateAllAsync()
     {
-        var updates = Items.Where(i => !i.IsHidden && i.NeedsUpdate).ToList();
-        var edited = updates.Where(i => i.HasEdits).ToList();
-        var replaceEdited = edited.Count > 0 && await main.Dialogs.ConfirmAsync("Some Addons Have Your Changes",
-            $"{string.Join(", ", edited.Select(i => i.Name))} {(edited.Count == 1 ? "has" : "have")} files you changed since installing. "
-            + $"Updating replaces them. {BackupNote}\n\nTo keep your version for good, choose Hold Updates in its menu.",
-            "Update Them Too", "Skip Them");
-        foreach (var item in updates.Where(i => !i.HasEdits || replaceEdited))
+        var updated = new List<(string Name, IReadOnlyList<string> Files)>();
+        foreach (var item in Items.Where(i => !i.IsHidden && i.NeedsUpdate).ToList())
         {
             if (item.NeedsUpdate && Items.Contains(item))
             {
-                await DoInstallAsync(item);
+                updated.Add((item.Name, await DoInstallAsync(item)));
             }
         }
+        await ShowKeptAsync(updated);
     }
 
     public void ToggleHeld(AddonItemViewModel item)

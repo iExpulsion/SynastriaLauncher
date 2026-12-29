@@ -35,8 +35,12 @@ public sealed record FileStamp(long Size, DateTime WrittenUtc, string? Hash = nu
 public static class InstalledFiles
 {
     public static Dictionary<string, FileStamp> Stamp(string addOnsPath, IEnumerable<string> folders) =>
-        FilesIn(addOnsPath, folders).ToDictionary(f => Path.GetRelativePath(addOnsPath, f),
-            f => new FileStamp(new FileInfo(f).Length, File.GetLastWriteTimeUtc(f), Mods.ModInstaller.Sha256Of(f)));
+        Stamp(FilesIn(addOnsPath, folders).ToDictionary(f => Path.GetRelativePath(addOnsPath, f)));
+
+    // Files maps each path relative to AddOns to the file to read.
+    public static Dictionary<string, FileStamp> Stamp(IReadOnlyDictionary<string, string> files) =>
+        files.ToDictionary(p => p.Key,
+            p => new FileStamp(new FileInfo(p.Value).Length, File.GetLastWriteTimeUtc(p.Value), Mods.ModInstaller.Sha256Of(p.Value)));
 
     // Files changed, added or removed since install. The game's own cache files (WTF) live elsewhere, so anything
     // different inside the addon's folders was done by hand or by another tool. A new write time alone isn't a
