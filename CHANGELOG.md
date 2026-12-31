@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.24
+
+### Settings
+
+- **Select All:** In Copy Character Settings and Shared Chat Windows, Select All now selects every character in one
+  press instead of adding one more each time.
+
 ## 1.0.23
 
 ### Addons
