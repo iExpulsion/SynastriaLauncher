@@ -3,6 +3,7 @@ using Avalonia.Layout;
 using Avalonia.Platform.Storage;
 using SynastriaLauncher.App.Services;
 using SynastriaLauncher.App.ViewModels;
+using SynastriaLauncher.App.Views;
 using SynastriaLauncher.Core.Accounts;
 using SynastriaLauncher.Core.Addons;
 
@@ -204,27 +205,16 @@ public partial class MainWindow : Window, IDialogs
             ItemsSource = characters.Select(c => c.Label).ToList(), SelectedIndex = fromIndex, HorizontalAlignment = HorizontalAlignment.Stretch,
         };
         var targets = characters.Select(c => new CheckBox { Content = c.Label }).ToList();
-        var all = new CheckBox { Content = "Select All" };
-        var syncing = false;
+        var all = new SelectAllBox(targets);
         void ShowTargets()
         {
             for (var i = 0; i < targets.Count; i++)
             {
                 targets[i].IsVisible = i != source.SelectedIndex;
             }
-            syncing = true;
-            all.IsChecked = targets.Where(t => t.IsVisible).All(t => t.IsChecked == true);
-            syncing = false;
+            all.Refresh();
         }
         source.SelectionChanged += (_, _) => ShowTargets();
-        all.IsCheckedChanged += (_, _) =>
-        {
-            if (!syncing)
-            {
-                targets.Where(t => t.IsVisible).ToList().ForEach(t => t.IsChecked = all.IsChecked == true);
-            }
-        };
-        targets.ForEach(t => t.IsCheckedChanged += (_, _) => ShowTargets());
         ShowTargets();
         (CheckBox Box, CharacterParts Part)[] parts =
         [
@@ -259,7 +249,7 @@ public partial class MainWindow : Window, IDialogs
             new TextBlock { Classes = { "name" }, Text = "Copy From" },
             source,
             new TextBlock { Classes = { "name" }, Text = "Copy To", Margin = new Avalonia.Thickness(0, 8, 0, 0) },
-            all,
+            all.Box,
             new ScrollViewer { MaxHeight = 220, Content = list, Margin = new Avalonia.Thickness(16, 0, 0, 0) },
             new TextBlock { Classes = { "name" }, Text = "What to Copy", Margin = new Avalonia.Thickness(0, 8, 0, 0) },
             new StackPanel { Children = { parts[0].Box, parts[1].Box, parts[2].Box, parts[3].Box } },
@@ -286,21 +276,6 @@ public partial class MainWindow : Window, IDialogs
     public async Task<IReadOnlyList<WtfCharacter>?> PickSharedChatAsync(IReadOnlyList<WtfCharacter> characters, IReadOnlyList<WtfCharacter> sharing)
     {
         var boxes = characters.Select(c => new CheckBox { Content = c.Label, IsChecked = sharing.Any(s => s.SameAs(c)) }).ToList();
-        var all = new CheckBox { Content = "Select All", IsChecked = boxes.All(b => b.IsChecked == true) };
-        var syncing = false;
-        all.IsCheckedChanged += (_, _) =>
-        {
-            if (!syncing)
-            {
-                boxes.ForEach(b => b.IsChecked = all.IsChecked == true);
-            }
-        };
-        boxes.ForEach(b => b.IsCheckedChanged += (_, _) =>
-        {
-            syncing = true;
-            all.IsChecked = boxes.All(x => x.IsChecked == true);
-            syncing = false;
-        });
         var problem = ProblemText();
         IReadOnlyList<WtfCharacter>? result = null;
         var dialog = FormWindow("Shared Chat Windows", out var save, out var body);
@@ -320,7 +295,7 @@ public partial class MainWindow : Window, IDialogs
         body.Children.InsertRange(0,
         [
             new TextBlock { Classes = { "name" }, Text = "Characters" },
-            all,
+            new SelectAllBox(boxes).Box,
             new ScrollViewer { MaxHeight = 260, Content = list, Margin = new Avalonia.Thickness(16, 0, 0, 0) },
             new TextBlock
             {
